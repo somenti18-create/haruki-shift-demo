@@ -1,0 +1,2259 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>シフト管理 - 管理者</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sawarabi+Mincho&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Sawarabi Mincho', serif;
+      background: #f5f5f5;
+      color: #333;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ヘッダー */
+    .header {
+      background: #e85d3a;
+      color: white;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .header h1 { font-size: 16px; font-weight: 700; }
+    .header-right { display: flex; align-items: center; gap: 12px; }
+    .badge {
+      font-size: 11px;
+      background: rgba(255,255,255,0.25);
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    /* コントロールバー */
+    .control-bar {
+      background: white;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .period-tabs {
+      display: flex;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .period-tab {
+      border: none;
+      background: white;
+      padding: 5px 13px;
+      font-size: 12px;
+      cursor: pointer;
+      color: #666;
+      font-family: 'Sawarabi Mincho', serif;
+      border-right: 1px solid #ddd;
+    }
+    .period-tab:last-child { border-right: none; }
+    .period-tab.active { background: #e85d3a; color: white; font-weight: 700; }
+    .period-tab:hover:not(.active) { background: #f5f5f5; }
+
+    .month-nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .month-nav button {
+      background: none;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      width: 28px;
+      height: 28px;
+      font-size: 14px;
+      cursor: pointer;
+      color: #555;
+      font-family: 'Sawarabi Mincho', serif;
+    }
+    .month-nav span { font-size: 13px; font-weight: 700; color: #333; white-space: nowrap; }
+
+    .summary-pills {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
+    }
+    .pill {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .pill-total { background: #f0f0f0; color: #666; }
+    .pill-sub { background: #e8f0fe; color: #3b6fd4; }
+    .pill-pend { background: #fdecea; color: #d93025; }
+
+    /* グリッドラッパー */
+    .grid-wrapper {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* テーブル全体スクロール */
+    .table-scroll {
+      flex: 1;
+      overflow: auto;
+    }
+
+    table {
+      border-collapse: collapse;
+      min-width: 100%;
+    }
+
+    /* 固定列（スタッフ名） */
+    .col-name {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+      background: white;
+      min-width: 110px;
+      width: 110px;
+    }
+
+    /* ヘッダー行 */
+    thead tr th {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: #fafafa;
+      border-bottom: 2px solid #e0e0e0;
+    }
+    thead tr th.col-name {
+      z-index: 15;
+      border-right: 2px solid #e0e0e0;
+    }
+
+    .th-name {
+      padding: 8px 12px;
+      font-size: 12px;
+      color: #888;
+      text-align: left;
+      font-weight: 700;
+    }
+
+    .th-date {
+      min-width: 72px;
+      width: 72px;
+      padding: 6px 4px;
+      text-align: center;
+      border-left: 1px solid #f0f0f0;
+    }
+    .th-date .date-num {
+      font-size: 15px;
+      font-weight: 700;
+      display: block;
+      line-height: 1.2;
+    }
+    .th-date .date-dow {
+      font-size: 10px;
+      display: block;
+    }
+    .th-date.sun .date-num, .th-date.sun .date-dow { color: #d93025; }
+    .th-date.sat .date-num, .th-date.sat .date-dow { color: #1a73e8; }
+    .th-date.today-col { background: #fff8f6; }
+    .th-date.today-col .date-num { color: #e85d3a; }
+
+    /* データ行 */
+    tbody tr {
+      border-bottom: 1px solid #f0f0f0;
+    }
+    tbody tr:hover td { background: #fafafa; }
+    tbody tr:hover td.col-name { background: #fafafa; }
+
+    td.col-name {
+      padding: 8px 12px;
+      border-right: 2px solid #e0e0e0;
+      background: white;
+    }
+    .staff-name-cell {
+      font-size: 13px;
+      font-weight: 700;
+      color: #333;
+      white-space: nowrap;
+    }
+    .staff-sub {
+      font-size: 10px;
+      color: #aaa;
+      margin-top: 2px;
+    }
+    .confirmed-hours {
+      font-size: 12px;
+      font-weight: 700;
+      color: #e85d3a;
+    }
+    .hours-bar-wrap {
+      height: 3px;
+      background: #f0f0f0;
+      border-radius: 999px;
+      margin-top: 5px;
+      overflow: hidden;
+    }
+    .hours-bar {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    td.day-cell {
+      min-width: 72px;
+      width: 72px;
+      padding: 4px 3px;
+      text-align: center;
+      border-left: 1px solid #f0f0f0;
+      vertical-align: middle;
+    }
+    td.day-cell.sun { background: #fff5f5; }
+    td.day-cell.sat { background: #f5f8ff; }
+    td.day-cell.today-col { background: #fff8f6 !important; }
+
+    /* セルの中身 */
+    .cell-ok {
+      background: #dbeafe;
+      color: #1d4ed8;
+      border-radius: 6px;
+      padding: 5px 4px;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+    .cell-partial {
+      background: #dcfce7;
+      color: #166534;
+      border-radius: 6px;
+      padding: 5px 4px;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+    .cell-ng {
+      background: #fee2e2;
+      color: #991b1b;
+      border-radius: 6px;
+      padding: 5px 4px;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+    .cell-empty {
+      color: #ddd;
+      font-size: 18px;
+    }
+    .cell-no-submit {
+      background: #fdecea;
+      color: #d93025;
+      font-size: 9px;
+      font-weight: 700;
+      border-radius: 4px;
+      padding: 3px 2px;
+    }
+
+    /* 件数行 */
+    .count-row td {
+      background: #f9f9f9;
+      padding: 4px 3px;
+      text-align: center;
+      border-top: 2px solid #e0e0e0;
+      font-size: 11px;
+    }
+    .count-row td.col-name {
+      font-size: 11px;
+      color: #888;
+      font-weight: 700;
+      background: #f9f9f9;
+    }
+    .count-badge {
+      display: inline-block;
+      background: #e85d3a;
+      color: white;
+      border-radius: 999px;
+      padding: 1px 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .count-badge.zero { background: #e0e0e0; color: #aaa; }
+
+    /* モーダル */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      backdrop-filter: blur(3px);
+      z-index: 500;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: white;
+      border-radius: 16px;
+      padding: 20px;
+      width: 300px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+    }
+    .modal-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: #333;
+    }
+    .modal-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-top: 1px solid #f0f0f0;
+      font-size: 13px;
+    }
+    .modal-close-btn {
+      width: 100%;
+      margin-top: 14px;
+      padding: 10px;
+      background: #f5f5f5;
+      border: none;
+      border-radius: 999px;
+      font-size: 13px;
+      cursor: pointer;
+      font-family: 'Sawarabi Mincho', serif;
+      color: #555;
+    }
+    .wish-type {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .wish-type.ok { background: #dbeafe; color: #1d4ed8; }
+    .wish-type.partial { background: #dcfce7; color: #166534; }
+    .wish-type.ng { background: #fee2e2; color: #991b1b; }
+
+    /* 確定版ボタン */
+    .confirmed-view-btn {
+      background: white;
+      color: #e85d3a;
+      border: 1.5px solid white;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: 'Sawarabi Mincho', serif;
+      cursor: pointer;
+    }
+    .confirmed-view-btn.active {
+      background: #e85d3a;
+      color: white;
+      border-color: white;
+    }
+
+    /* 確定版セル */
+    .cell-shift {
+      background: #e85d3a;
+      color: white;
+      border-radius: 6px;
+      padding: 5px 3px;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+
+    /* 確定版サマリー */
+    .confirmed-summary {
+      background: white;
+      border-top: 2px solid #e85d3a;
+      padding: 16px;
+      flex-shrink: 0;
+    }
+    .confirmed-summary-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #e85d3a;
+      margin-bottom: 10px;
+    }
+    .confirmed-summary-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .confirmed-summary-card {
+      background: #f9f9f9;
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+    }
+    .confirmed-summary-card .cs-num {
+      font-size: 22px;
+      font-weight: 700;
+      color: #e85d3a;
+    }
+    .confirmed-summary-card .cs-label {
+      font-size: 10px;
+      color: #aaa;
+      margin-top: 2px;
+    }
+
+    /* シフトを組むボタン */
+    .edit-mode-btn {
+      margin: 8px 16px 0;
+      width: calc(100% - 32px);
+      padding: 10px;
+      background: #e85d3a;
+      color: white;
+      border: none;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: 'Sawarabi Mincho', serif;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .edit-mode-btn.active {
+      background: #555;
+    }
+
+    /* 編集モード時の希望セル */
+    table.editing .cell-ok,
+    table.editing .cell-partial {
+      opacity: 0.25;
+    }
+    table.editing td.day-cell.available { cursor: pointer; }
+    table.editing td.day-cell.available:hover { background: #fff0ec !important; }
+    table.editing td.day-cell.not-available { cursor: default; }
+
+    /* 確定シフトセル */
+    .cell-confirmed {
+      background: #e85d3a;
+      color: white;
+      border-radius: 6px;
+      padding: 4px 3px;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.5;
+      cursor: pointer;
+      position: relative;
+    }
+    .cell-confirmed:hover::after {
+      content: '取消';
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+    }
+
+    /* 編集モード時のシフト入力モーダル */
+    .time-inputs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .time-select-group {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 6px 8px;
+      background: white;
+    }
+    .time-select-group select {
+      border: none;
+      outline: none;
+      font-size: 16px;
+      font-family: 'Sawarabi Mincho', serif;
+      color: #333;
+      background: transparent;
+      text-align: center;
+      cursor: pointer;
+      -webkit-appearance: none;
+      width: 38px;
+    }
+    .time-select-group .colon {
+      font-size: 16px;
+      font-weight: 700;
+      color: #333;
+    }
+    .time-inputs span { color: #aaa; }
+    .btn-confirm-shift {
+      width: 100%;
+      padding: 12px;
+      background: #e85d3a;
+      color: white;
+      border: none;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: 'Sawarabi Mincho', serif;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .btn-cancel-shift {
+      width: 100%;
+      padding: 10px;
+      background: #fee2e2;
+      color: #d93025;
+      border: none;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: 'Sawarabi Mincho', serif;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .wish-ref {
+      background: #f9f9f9;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 10px;
+    }
+    .wish-ref strong { color: #333; }
+    .day-members {
+      margin-top: 14px;
+      border-top: 1px solid #f0f0f0;
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .day-members-section {
+      background: #fafafa;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .day-members-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #e85d3a;
+      margin-bottom: 6px;
+    }
+    .dm-empty {
+      font-size: 11px;
+      color: #ccc;
+      padding: 2px 0;
+    }
+    .day-member-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-top: 1px solid #f5f5f5;
+      font-size: 12px;
+    }
+    .day-member-name { font-weight: 700; color: #333; }
+    .dm-confirmed { color: #e85d3a; font-weight: 700; font-size: 12px; }
+    .dm-ok   { font-size: 11px; background: #dbeafe; color: #1d4ed8; padding: 2px 7px; border-radius: 999px; font-weight: 700; }
+    .dm-partial { font-size: 11px; background: #dcfce7; color: #166534; padding: 2px 7px; border-radius: 999px; font-weight: 700; }
+    .dm-ng   { font-size: 11px; background: #fee2e2; color: #d93025; padding: 2px 7px; border-radius: 999px; font-weight: 700; }
+    .dm-none { font-size: 11px; color: #ccc; }
+    .day-members.empty {
+      font-size: 11px;
+      color: #bbb;
+      text-align: center;
+    }
+
+    /* ========== ページタブ ========== */
+    .page-tabs {
+      display: flex;
+      background: white;
+      border-bottom: 2px solid #f0f0f0;
+    }
+    .page-tab {
+      flex: 1;
+      padding: 11px 0;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: #aaa;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      font-family: 'Sawarabi Mincho', serif;
+    }
+    .page-tab.active { color: #e85d3a; border-bottom-color: #e85d3a; }
+
+    /* ========== 勤怠管理 ========== */
+    #attendancePage { display: none; flex: 1; overflow-y: auto; padding: 16px; }
+    #attendancePage.active { display: block; }
+    #shiftPage { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+    #shiftPage.hidden { display: none; }
+
+    .att-date-nav {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .att-date-nav button {
+      background: none;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      width: 30px; height: 30px;
+      font-size: 15px;
+      cursor: pointer;
+      color: #555;
+      font-family: 'Sawarabi Mincho', serif;
+    }
+    .att-date-nav span { font-size: 15px; font-weight: 700; }
+
+    .att-summary-cards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .att-card {
+      background: white;
+      border-radius: 10px;
+      padding: 10px 6px;
+      text-align: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .att-card .ac-num { font-size: 20px; font-weight: 700; }
+    .att-card .ac-label { font-size: 10px; color: #aaa; margin-top: 2px; }
+    .att-card.working .ac-num { color: #2e7d32; }
+    .att-card.done .ac-num { color: #1d4ed8; }
+    .att-card.break .ac-num { color: #d97706; }
+    .att-card.absent .ac-num { color: #aaa; }
+
+    .att-list { display: flex; flex-direction: column; gap: 8px; }
+    .att-row {
+      background: white;
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .att-status-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      align-self: flex-start;
+      margin-top: 4px;
+    }
+    .att-status-dot.working { background: #22c55e; box-shadow: 0 0 0 3px #dcfce7; }
+    .att-status-dot.done    { background: #93c5fd; }
+    .att-status-dot.break   { background: #fbbf24; box-shadow: 0 0 0 3px #fef9c3; }
+    .att-status-dot.absent  { background: #e5e7eb; }
+    .att-status-dot.scheduled { background: #e5e7eb; }
+
+    .att-main { flex: 1; min-width: 0; }
+    .att-name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .att-name { font-size: 13px; font-weight: 700; }
+    .att-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .att-badge.working { background: #dcfce7; color: #166534; }
+    .att-badge.done    { background: #dbeafe; color: #1d4ed8; }
+    .att-badge.break   { background: #fef9c3; color: #92400e; }
+    .att-badge.absent  { background: #f3f4f6; color: #9ca3af; }
+    .att-badge.scheduled { background: #f3f4f6; color: #6b7280; }
+
+    .att-time-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .att-time-chip {
+      font-size: 11px;
+      color: #888;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .att-time-chip span { color: #bbb; font-size: 10px; }
+    .att-total { font-size: 12px; font-weight: 700; color: #e85d3a; }
+
+    /* 勤怠合計サマリー */
+    .att-period-summary {
+      background: white;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-top: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .att-period-summary-title {
+      font-size: 11px;
+      color: #aaa;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+    .att-period-total {
+      font-size: 28px;
+      font-weight: 700;
+      color: #e85d3a;
+      text-align: center;
+      padding: 6px 0 12px;
+    }
+    .att-period-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-top: 1px solid #f5f5f5;
+      font-size: 13px;
+    }
+    .att-period-row-label { color: #666; }
+    .att-period-row-val { font-weight: 700; color: #333; }
+
+    /* 勤怠ビュータブ */
+    .att-view-tabs {
+      display: flex;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .att-view-tab {
+      flex: 1;
+      padding: 7px 0;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #888;
+      cursor: pointer;
+      border-right: 1px solid #e0e0e0;
+      background: white;
+      font-family: 'Sawarabi Mincho', serif;
+    }
+    .att-view-tab:last-child { border-right: none; }
+    .att-view-tab.active { background: #e85d3a; color: white; }
+
+    /* 勤怠グリッド */
+    .att-grid-wrap {
+      overflow-x: auto;
+      margin: 0 -16px;
+      padding: 0 16px 16px;
+    }
+    .att-grid-table {
+      border-collapse: collapse;
+      min-width: 100%;
+    }
+    .att-grid-table th {
+      background: #fafafa;
+      border-bottom: 2px solid #e0e0e0;
+      padding: 5px 3px;
+      text-align: center;
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      font-size: 11px;
+    }
+    .att-grid-table th.agcol-name {
+      position: sticky;
+      left: 0;
+      z-index: 15;
+      min-width: 90px;
+      text-align: left;
+      padding: 5px 8px;
+      border-right: 2px solid #e0e0e0;
+    }
+    .att-grid-table td {
+      border-left: 1px solid #f0f0f0;
+      border-bottom: 1px solid #f0f0f0;
+      padding: 4px 3px;
+      text-align: center;
+      min-width: 50px;
+    }
+    .att-grid-table td.agcol-name {
+      position: sticky;
+      left: 0;
+      background: white;
+      border-right: 2px solid #e0e0e0;
+      padding: 5px 8px;
+      text-align: left;
+      z-index: 3;
+    }
+    .att-grid-table td.agcol-total {
+      border-left: 2px solid #e0e0e0;
+      background: #fafafa;
+      font-weight: 700;
+      color: #e85d3a;
+      font-size: 12px;
+    }
+    .ag-cell-done {
+      font-weight: 700;
+      color: #e85d3a;
+      font-size: 11px;
+      line-height: 1.3;
+    }
+    .ag-cell-done small {
+      display: block;
+      font-weight: 400;
+      color: #aaa;
+      font-size: 9px;
+    }
+    .ag-cell-working {
+      background: #dcfce7;
+      color: #166534;
+      border-radius: 4px;
+      padding: 2px 3px;
+      font-size: 9px;
+      font-weight: 700;
+    }
+    .ag-cell-break {
+      background: #fef9c3;
+      color: #92400e;
+      border-radius: 4px;
+      padding: 2px 3px;
+      font-size: 9px;
+      font-weight: 700;
+    }
+    .ag-cell-scheduled { color: #ddd; font-size: 12px; }
+    .ag-count-row td {
+      background: #f9f9f9;
+      border-top: 2px solid #e0e0e0;
+      font-size: 11px;
+      padding: 4px 3px;
+      text-align: center;
+    }
+    .ag-count-row td.agcol-name {
+      font-weight: 700;
+      color: #888;
+      background: #f9f9f9;
+    }
+    .ag-count-row td.agcol-total {
+      background: #f9f9f9;
+      font-weight: 700;
+      color: #555;
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1 id="pageTitle">シフト管理</h1>
+  <div class="header-right">
+    <button class="confirmed-view-btn" id="syncBtn" onclick="loadWishesFromStorage()" style="margin-right:6px;">🔄 希望を読み込む</button>
+    <button class="confirmed-view-btn" id="confirmedViewBtn" onclick="toggleConfirmedView()">確定版を見る</button>
+    <span class="badge">デカ盛り弁当 はるき</span>
+  </div>
+</div>
+
+<div class="page-tabs">
+  <div class="page-tab active" id="tabShift" onclick="switchPage('shift')">シフト</div>
+  <div class="page-tab" id="tabAttendance" onclick="switchPage('attendance')">勤怠管理</div>
+</div>
+
+<!-- 勤怠管理ページ -->
+<div id="attendancePage">
+  <div class="att-view-tabs">
+    <div class="att-view-tab active" onclick="setAttView('day')">日</div>
+    <div class="att-view-tab" onclick="setAttView('week')">週</div>
+    <div class="att-view-tab" onclick="setAttView('half')">半月</div>
+    <div class="att-view-tab" onclick="setAttView('month')">月</div>
+  </div>
+  <div class="att-date-nav">
+    <button onclick="attNav(-1)">&#8249;</button>
+    <span id="attDateLabel"></span>
+    <button onclick="attNav(1)">&#8250;</button>
+  </div>
+  <!-- 日ビュー -->
+  <div id="attDayView">
+    <div class="att-summary-cards">
+      <div class="att-card working"><div class="ac-num" id="attWorking">0</div><div class="ac-label">出勤中</div></div>
+      <div class="att-card break"><div class="ac-num" id="attBreak">0</div><div class="ac-label">休憩中</div></div>
+      <div class="att-card done"><div class="ac-num" id="attDone">0</div><div class="ac-label">退勤済</div></div>
+      <div class="att-card absent"><div class="ac-num" id="attAbsent">0</div><div class="ac-label">未出勤</div></div>
+    </div>
+    <div class="att-list" id="attList"></div>
+    <div id="attDaySummary"></div>
+  </div>
+  <!-- グリッドビュー（週/半月/月） -->
+  <div id="attGridView" style="display:none;">
+    <div class="att-grid-wrap">
+      <table class="att-grid-table">
+        <thead id="attGridHead"></thead>
+        <tbody id="attGridBody"></tbody>
+      </table>
+    </div>
+    <div id="attGridSummary"></div>
+  </div>
+</div>
+
+<div id="shiftPage">
+<div class="control-bar">
+  <div class="period-tabs" id="periodTabs">
+    <button class="period-tab" onclick="setPeriod('day')">日</button>
+    <button class="period-tab" onclick="setPeriod('week')">週</button>
+    <button class="period-tab active" onclick="setPeriod('half')">半月</button>
+    <button class="period-tab" onclick="setPeriod('month')">月</button>
+  </div>
+  <div class="month-nav">
+    <button onclick="shiftRange(-1)">&#8249;</button>
+    <span id="monthLabel"></span>
+    <button onclick="shiftRange(1)">&#8250;</button>
+  </div>
+  <div class="summary-pills">
+    <span class="pill pill-total" id="pillTotal">全0名</span>
+    <span class="pill pill-sub" id="pillSub">提出0</span>
+    <span class="pill pill-pend" id="pillPend">未提出0</span>
+  </div>
+</div>
+
+<button class="edit-mode-btn" id="editModeBtn" onclick="toggleEditMode()">
+  ✏️ シフトを組む
+</button>
+
+<!-- 希望シフトグリッド -->
+<div id="wishView">
+  <div class="grid-wrapper">
+    <div class="table-scroll">
+      <table id="shiftTable">
+        <thead id="tableHead"></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 確定版シフトグリッド -->
+<div id="confirmedView" style="display:none;">
+  <div class="grid-wrapper">
+    <div class="table-scroll">
+      <table id="confirmedTable">
+        <thead id="confirmedHead"></thead>
+        <tbody id="confirmedBody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="confirmed-summary" id="confirmedSummary"></div>
+</div>
+
+</div><!-- /shiftPage -->
+
+<!-- 希望確認モーダル -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOutside(event)">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle"></div>
+    <div id="modalBody"></div>
+    <button class="modal-close-btn" onclick="closeModal()">閉じる</button>
+  </div>
+</div>
+
+<!-- シフト編集モーダル -->
+<div class="modal-overlay" id="editModalOverlay" onclick="closeEditModalOutside(event)">
+  <div class="modal">
+    <div class="modal-title" id="editModalTitle"></div>
+    <div id="editModalBody"></div>
+  </div>
+</div>
+
+<script>
+  // ========== サンプルデータ ==========
+  // 実際はAPIから取得: fetch('/api/wishes')
+  const STAFF = [
+    { id: 'u001', name: '橋本 優理', store: '清田店' },
+    { id: 'u002', name: '佐藤 絵梨香', store: '清田店' },
+    { id: 'u003', name: '長谷川 侑咲', store: '清田店' },
+    { id: 'u004', name: '篠原 唯花', store: '清田店' },
+    { id: 'u005', name: '佐藤 史歩', store: '清田店' },
+    { id: 'u006', name: '三浦 真生子', store: '清田店' },
+    { id: 'u007', name: '星山 継太朗', store: '清田店' },
+    { id: 'u008', name: '相馬 由美子', store: '清田店' },
+    { id: 'u009', name: '水戸部 広弥', store: '清田店' },
+    { id: 'u010', name: '稲垣 心音', store: '清田店' },
+    { id: 'u011', name: '単発バイト', store: '清田店' },
+  ];
+
+  const WISHES = {
+    // 橋本 優理（週3〜4日、時間指定多め）
+    'u001': {
+      '2026-04-17': { type: 'partial', slot1: { from: '10:30', to: '15:00' } },
+      '2026-04-19': { type: 'ng' },
+      '2026-04-21': { type: 'partial', slot1: { from: '10:30', to: '15:00' } },
+      '2026-04-23': { type: 'partial', slot1: { from: '10:30', to: '15:00' } },
+      '2026-04-26': { type: 'ng' },
+      '2026-04-28': { type: 'partial', slot1: { from: '10:30', to: '15:00' } },
+      '2026-04-30': { type: 'partial', slot1: { from: '10:30', to: '15:00' } },
+    },
+    // 佐藤 絵梨香（週2〜3日）
+    'u002': {
+      '2026-04-17': { type: 'partial', slot1: { from: '10:30', to: '14:30' } },
+      '2026-04-20': { type: 'ng' },
+      '2026-04-22': { type: 'partial', slot1: { from: '10:30', to: '14:30' } },
+      '2026-04-25': { type: 'ng' },
+      '2026-04-27': { type: 'partial', slot1: { from: '10:30', to: '14:30' } },
+      '2026-04-29': { type: 'ng' },
+    },
+    // 長谷川 侑咲（不定期、少なめ）
+    'u003': {
+      '2026-04-18': { type: 'partial', slot1: { from: '14:00', to: '19:00' } },
+      '2026-04-22': { type: 'ng' },
+      '2026-04-25': { type: 'partial', slot1: { from: '14:00', to: '19:00' } },
+      '2026-04-29': { type: 'partial', slot1: { from: '14:00', to: '19:00' } },
+    },
+    // 篠原 唯花（週2日程度）
+    'u004': {
+      '2026-04-16': { type: 'partial', slot1: { from: '15:00', to: '20:30' } },
+      '2026-04-19': { type: 'ng' },
+      '2026-04-23': { type: 'partial', slot1: { from: '15:00', to: '20:30' } },
+      '2026-04-26': { type: 'ng' },
+      '2026-04-30': { type: 'partial', slot1: { from: '15:00', to: '20:30' } },
+    },
+    // 佐藤 史歩（週3日）
+    'u005': {
+      '2026-04-17': { type: 'partial', slot1: { from: '10:30', to: '15:00' } },
+      '2026-04-19': { type: 'partial', slot1: { from: '16:30', to: '21:00' } },
+      '2026-04-22': { type: 'ng' },
+      '2026-04-24': { type: 'partial', slot1: { from: '10:30', to: '15:00' } },
+      '2026-04-27': { type: 'ng' },
+      '2026-04-29': { type: 'partial', slot1: { from: '10:30', to: '15:00' } },
+    },
+    // 三浦 真生子（未提出）
+    'u006': null,
+    // 星山 継太朗（週2〜3日、夕方）
+    'u007': {
+      '2026-04-16': { type: 'ng' },
+      '2026-04-18': { type: 'partial', slot1: { from: '16:30', to: '21:00' } },
+      '2026-04-21': { type: 'ng' },
+      '2026-04-23': { type: 'partial', slot1: { from: '16:30', to: '21:00' } },
+      '2026-04-26': { type: 'partial', slot1: { from: '16:30', to: '21:00' } },
+      '2026-04-28': { type: 'ng' },
+      '2026-04-30': { type: 'partial', slot1: { from: '16:30', to: '21:00' } },
+    },
+    // 相馬 由美子（週3〜4日、幅広い時間）
+    'u008': {
+      '2026-04-16': { type: 'partial', slot1: { from: '10:30', to: '15:00' } },
+      '2026-04-18': { type: 'ng' },
+      '2026-04-20': { type: 'partial', slot1: { from: '10:30', to: '20:30' } },
+      '2026-04-23': { type: 'ng' },
+      '2026-04-25': { type: 'partial', slot1: { from: '10:30', to: '15:00' } },
+      '2026-04-27': { type: 'partial', slot1: { from: '10:30', to: '20:30' } },
+      '2026-04-30': { type: 'ng' },
+    },
+    // 水戸部 広弥（少なめ）
+    'u009': {
+      '2026-04-19': { type: 'partial', slot1: { from: '10:30', to: '15:00' } },
+      '2026-04-23': { type: 'ng' },
+      '2026-04-26': { type: 'partial', slot1: { from: '10:30', to: '15:00' } },
+      '2026-04-29': { type: 'ng' },
+    },
+    // 稲垣 心音（未提出）
+    'u010': null,
+    // 単発バイト（スポット）
+    'u011': {
+      '2026-04-20': { type: 'ok' },
+      '2026-04-27': { type: 'ok' },
+    },
+  };
+
+  // ========== 確定シフトデータ ==========
+  // 実際はAPIから取得: fetch('/api/confirmed')
+  // { userId: { 'YYYY-MM-DD': { from, to } } }
+  // 確定シフト（管理者がシフトを組んだら追加される）
+  // 実際はAPIから取得: fetch('/api/confirmed')
+  const CONFIRMED = {
+    'u001': {
+      '2026-04-01': { from: '10:00', to: '15:00' },
+      '2026-04-03': { from: '09:00', to: '17:00' },
+      '2026-04-06': { from: '10:00', to: '15:00' },
+      '2026-04-09': { from: '13:00', to: '18:00' },
+      '2026-04-12': { from: '10:00', to: '15:00' },
+    },
+    'u002': {
+      '2026-04-02': { from: '09:00', to: '17:00' },
+      '2026-04-05': { from: '10:00', to: '15:00' },
+      '2026-04-08': { from: '09:00', to: '17:00' },
+      '2026-04-11': { from: '10:00', to: '15:00' },
+      '2026-04-14': { from: '09:00', to: '17:00' },
+    },
+    'u003': {
+      '2026-04-01': { from: '13:00', to: '18:00' },
+      '2026-04-04': { from: '09:00', to: '14:00' },
+      '2026-04-07': { from: '10:00', to: '15:00' },
+      '2026-04-10': { from: '09:00', to: '17:00' },
+      '2026-04-13': { from: '10:00', to: '15:00' },
+    },
+    'u004': {
+      '2026-04-02': { from: '09:00', to: '17:00' },
+      '2026-04-06': { from: '10:00', to: '15:00' },
+      '2026-04-09': { from: '13:00', to: '18:00' },
+      '2026-04-12': { from: '09:00', to: '17:00' },
+    },
+    'u005': {
+      '2026-04-03': { from: '10:00', to: '15:00' },
+      '2026-04-05': { from: '09:00', to: '14:00' },
+      '2026-04-08': { from: '10:00', to: '15:00' },
+      '2026-04-11': { from: '09:00', to: '17:00' },
+      '2026-04-14': { from: '10:00', to: '15:00' },
+    },
+    'u006': {
+      '2026-04-01': { from: '09:00', to: '17:00' },
+      '2026-04-04': { from: '10:00', to: '15:00' },
+      '2026-04-07': { from: '09:00', to: '17:00' },
+      '2026-04-10': { from: '10:00', to: '15:00' },
+      '2026-04-13': { from: '09:00', to: '14:00' },
+    },
+    'u007': {
+      '2026-04-02': { from: '10:00', to: '15:00' },
+      '2026-04-05': { from: '09:00', to: '17:00' },
+      '2026-04-08': { from: '10:00', to: '15:00' },
+      '2026-04-11': { from: '13:00', to: '18:00' },
+    },
+    'u008': {
+      '2026-04-03': { from: '09:00', to: '17:00' },
+      '2026-04-06': { from: '10:00', to: '15:00' },
+      '2026-04-09': { from: '09:00', to: '17:00' },
+      '2026-04-12': { from: '10:00', to: '15:00' },
+      '2026-04-15': { from: '09:00', to: '17:00' },
+    },
+    'u009': {},
+    'u010': {},
+    'u011': {},
+  };
+
+  // 確定シフトの月合計時間（分）を計算
+  function calcMonthConfirmedMin(userId, y, m) {
+    const data = CONFIRMED[userId];
+    if (!data) return 0;
+    let total = 0;
+    const lastDay = new Date(y, m + 1, 0).getDate();
+    for (let d = 1; d <= lastDay; d++) {
+      const ds = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const s = data[ds];
+      if (!s) continue;
+      const [fh,fm] = s.from.split(':').map(Number);
+      const [th,tm] = s.to.split(':').map(Number);
+      total += (th*60+tm) - (fh*60+fm);
+    }
+    return total;
+  }
+
+  function fmtMin(min) {
+    const h = Math.floor(min / 60);
+    const m = min % 60;
+    return m > 0 ? `${h}h${m}m` : `${h}h`;
+  }
+
+  // ========== 状態 ==========
+  const DAY_NAMES = ['日', '月', '火', '水', '木', '金', '土'];
+  let periodMode = 'half';
+  let rangeStart = new Date();
+  let editMode = false;
+
+  function toggleEditMode() {
+    editMode = !editMode;
+    const btn = document.getElementById('editModeBtn');
+    const table = document.getElementById('shiftTable');
+    if (editMode) {
+      btn.textContent = '✓ 編集を終了する';
+      btn.classList.add('active');
+      table.classList.add('editing');
+    } else {
+      btn.textContent = '✏️ シフトを組む';
+      btn.classList.remove('active');
+      table.classList.remove('editing');
+    }
+    render();
+  }
+
+  function buildTimeSelect(id, selH, selM) {
+    const hours = Array.from({length: 24}, (_, i) => String(i).padStart(2,'0'));
+    const mins  = ['00','15','30','45'];
+    const hOpts = hours.map(h => `<option value="${h}" ${h===selH?'selected':''}>${h}</option>`).join('');
+    const mOpts = mins.map(m  => `<option value="${m}" ${m===selM?'selected':''}>${m}</option>`).join('');
+    return `<div class="time-select-group">
+      <select id="hour${id}">${hOpts}</select>
+      <span class="colon">:</span>
+      <select id="min${id}">${mOpts}</select>
+    </div>`;
+  }
+
+  // ========== シフト確定モーダル ==========
+  function openEditModal(staff, dateStr, w) {
+    const [y, m, d] = dateStr.split('-');
+    const dow = new Date(dateStr).getDay();
+    document.getElementById('editModalTitle').textContent =
+      `${parseInt(m)}/${parseInt(d)}（${DAY_NAMES[dow]}） ${staff.name}`;
+
+    const confirmed = CONFIRMED[staff.id]?.[dateStr];
+    const defaultFrom = confirmed?.from || (w?.slot1?.from ?? '');
+    const defaultTo   = confirmed?.to   || (w?.slot1?.to   ?? '');
+
+    const wishLabel = w?.type === 'ok' ? '終日OK'
+                    : w?.type === 'partial' ? `時間指定 ${w.slot1?.from}〜${w.slot1?.to}`
+                    : '';
+
+    // この日のメンバー状況（出勤不可・未回答は除外）
+    const othersHtml = (() => {
+      const others = STAFF.filter(s => s.id !== staff.id);
+
+      const confirmed = others.filter(s => CONFIRMED[s.id]?.[dateStr]);
+      const available = others.filter(s => {
+        if (CONFIRMED[s.id]?.[dateStr]) return false; // 確定済みは除外
+        const wish = WISHES[s.id]?.[dateStr];
+        return wish && (wish.type === 'ok' || wish.type === 'partial');
+      });
+
+      const confirmedRows = confirmed.map(s => {
+        const c = CONFIRMED[s.id][dateStr];
+        return `<div class="day-member-row">
+          <span class="day-member-name">${s.name}</span>
+          <span class="dm-confirmed">${c.from} 〜 ${c.to}</span>
+        </div>`;
+      }).join('');
+
+      const availableRows = available.map(s => {
+        const wish = WISHES[s.id][dateStr];
+        const badge = wish.type === 'ok'
+          ? `<span class="dm-ok">終日OK</span>`
+          : `<span class="dm-partial">${wish.slot1?.from}〜${wish.slot1?.to}</span>`;
+        return `<div class="day-member-row">
+          <span class="day-member-name">${s.name}</span>
+          ${badge}
+        </div>`;
+      }).join('');
+
+      return `
+        <div class="day-members">
+          <div class="day-members-section">
+            <div class="day-members-title">出勤メンバー（${confirmed.length}人）</div>
+            ${confirmedRows || '<div class="dm-empty">まだいません</div>'}
+          </div>
+          <div class="day-members-section">
+            <div class="day-members-title" style="color:#2e7d32;">出勤可能メンバー（${available.length}人）</div>
+            ${availableRows || '<div class="dm-empty">いません</div>'}
+          </div>
+        </div>`;
+    })();
+
+    const fromH = defaultFrom ? defaultFrom.split(':')[0] : '';
+    const fromM = defaultFrom ? defaultFrom.split(':')[1] : '';
+    const toH   = defaultTo   ? defaultTo.split(':')[0]   : '';
+    const toM   = defaultTo   ? defaultTo.split(':')[1]   : '';
+
+    document.getElementById('editModalBody').innerHTML = `
+      ${wishLabel ? `<div class="wish-ref">希望：<strong>${wishLabel}</strong></div>` : ''}
+      <div class="time-inputs">
+        ${buildTimeSelect('From', fromH, fromM)}
+        <span>〜</span>
+        ${buildTimeSelect('To', toH, toM)}
+      </div>
+      <button class="btn-confirm-shift" onclick="confirmShift('${staff.id}','${dateStr}')">確定する</button>
+      ${confirmed ? `<button class="btn-cancel-shift" onclick="cancelShift('${staff.id}','${dateStr}')">このシフトを取り消す</button>` : ''}
+      ${othersHtml}
+    `;
+    document.getElementById('editModalOverlay').classList.add('open');
+  }
+
+  function confirmShift(uid, dateStr) {
+    const from = `${document.getElementById('hourFrom').value}:${document.getElementById('minFrom').value}`;
+    const to   = `${document.getElementById('hourTo').value}:${document.getElementById('minTo').value}`;
+    if (!from || !to) { alert('時間を入力してください'); return; }
+    if (!CONFIRMED[uid]) CONFIRMED[uid] = {};
+    CONFIRMED[uid][dateStr] = { from, to };
+    closeEditModal();
+    render();
+  }
+
+  function cancelShift(uid, dateStr) {
+    if (CONFIRMED[uid]) delete CONFIRMED[uid][dateStr];
+    closeEditModal();
+    render();
+  }
+
+  function closeEditModal() {
+    document.getElementById('editModalOverlay').classList.remove('open');
+  }
+  function closeEditModalOutside(e) {
+    if (e.target === document.getElementById('editModalOverlay')) closeEditModal();
+  }
+
+  const PERIOD_DAYS = { day: 1, week: 7, month: 31 };
+
+  // シフト期間の開始日を返す（今日が属する期間）
+  function getShiftPeriodStart(base) {
+    const d = base.getDate();
+    const y = base.getFullYear();
+    const m = base.getMonth();
+    if (d <= 15) {
+      return new Date(y, m, 1);   // 1〜15日
+    } else {
+      return new Date(y, m, 16);  // 16〜末日
+    }
+  }
+
+  // シフト期間の終了日を返す
+  function getShiftPeriodEnd(start) {
+    const d = start.getDate();
+    const y = start.getFullYear();
+    const m = start.getMonth();
+    if (d === 1) {
+      return new Date(y, m, 15);         // 15日まで
+    } else {
+      return new Date(y, m + 1, 0);      // 月末まで
+    }
+  }
+
+  // シフト期間を前後にずらす
+  function nextShiftPeriod(start, dir) {
+    const d = start.getDate();
+    const y = start.getFullYear();
+    const m = start.getMonth();
+    if (dir === 1) {
+      if (d === 1) return new Date(y, m, 16);
+      const nm = m === 11 ? 0 : m + 1;
+      const ny = m === 11 ? y + 1 : y;
+      return new Date(ny, nm, 1);
+    } else {
+      if (d === 1) {
+        const pm = m === 0 ? 11 : m - 1;
+        const py = m === 0 ? y - 1 : y;
+        return new Date(py, pm, 16);
+      }
+      return new Date(y, m, 1);
+    }
+  }
+
+  function setPeriod(mode) {
+    periodMode = mode;
+    if (mode === 'half') {
+      rangeStart = getShiftPeriodStart(new Date());
+    } else {
+      rangeStart = new Date();
+    }
+    document.querySelectorAll('.period-tab').forEach(b => b.classList.remove('active'));
+    event.target.classList.add('active');
+    render();
+  }
+
+  function shiftRange(dir) {
+    if (periodMode === 'half') {
+      rangeStart = nextShiftPeriod(rangeStart, dir);
+    } else {
+      const days = PERIOD_DAYS[periodMode] || 30;
+      rangeStart.setDate(rangeStart.getDate() + dir * days);
+    }
+    render();
+  }
+
+  function fmt(date) {
+    return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+  }
+
+  function render() {
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    const start = new Date(rangeStart);
+    start.setHours(0,0,0,0);
+
+    // 表示日数
+    let days;
+    if (periodMode === 'month') {
+      start.setDate(1);
+      days = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+    } else if (periodMode === 'half') {
+      const periodEnd = getShiftPeriodEnd(start);
+      days = Math.round((periodEnd - start) / 86400000) + 1;
+    } else {
+      days = PERIOD_DAYS[periodMode];
+    }
+
+    const end = new Date(start);
+    end.setDate(start.getDate() + days - 1);
+
+    // ラベル（年付き）
+    const sy = start.getFullYear(), sm = start.getMonth()+1, sd = start.getDate();
+    const ey = end.getFullYear(),   em = end.getMonth()+1,   ed = end.getDate();
+    const label = sy === ey
+      ? `${sy}年 ${sm}/${sd} 〜 ${em}/${ed}`
+      : `${sy}年${sm}/${sd} 〜 ${ey}年${em}/${ed}`;
+    document.getElementById('monthLabel').textContent = label;
+
+    // サマリー
+    const submitted = STAFF.filter(s => WISHES[s.id] !== null).length;
+    document.getElementById('pillTotal').textContent = `全${STAFF.length}名`;
+    document.getElementById('pillSub').textContent = `提出${submitted}`;
+    document.getElementById('pillPend').textContent = `未提出${STAFF.length - submitted}`;
+
+    // 日付配列
+    const dates = [];
+    for (let i = 0; i < days; i++) {
+      const date = new Date(start);
+      date.setDate(start.getDate() + i);
+      const dateStr = fmt(date);
+      const dow = date.getDay();
+      const isToday = date.getTime() === today.getTime();
+      dates.push({ d: date.getDate(), dateStr, dow, isToday });
+    }
+
+    // ヘッダー
+    const thead = document.getElementById('tableHead');
+    thead.innerHTML = '';
+    const trHead = document.createElement('tr');
+    const thName = document.createElement('th');
+    thName.className = 'col-name';
+    thName.innerHTML = '<div class="th-name">スタッフ</div>';
+    trHead.appendChild(thName);
+    dates.forEach(({ d, dow, isToday }) => {
+      const th = document.createElement('th');
+      const cls = dow === 0 ? 'sun' : dow === 6 ? 'sat' : '';
+      th.className = `th-date ${cls} ${isToday ? 'today-col' : ''}`;
+      th.innerHTML = `<span class="date-num">${d}</span><span class="date-dow">${DAY_NAMES[dow]}</span>`;
+      trHead.appendChild(th);
+    });
+    thead.appendChild(trHead);
+
+    // ボディ
+    const tbody = document.getElementById('tableBody');
+    tbody.innerHTML = '';
+    const staffConfirmedMins = [];
+
+    STAFF.forEach(s => {
+      const tr = document.createElement('tr');
+
+      // スタッフ名セル（確定シフト月合計時間を表示）
+      const tdName = document.createElement('td');
+      tdName.className = 'col-name';
+      const hasData = WISHES[s.id] !== null;
+      const confirmedMin = calcMonthConfirmedMin(s.id, start.getFullYear(), start.getMonth());
+      staffConfirmedMins.push(confirmedMin);
+
+      tdName.innerHTML = `
+        <div class="staff-name-cell">${s.name}</div>
+        <div class="staff-sub" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>${hasData ? '<span style="color:#aaa;">提出済み</span>' : '<span style="background:#d93025;color:white;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;">未提出</span>'}</span>
+          <span class="confirmed-hours" data-uid="${s.id}">${confirmedMin > 0 ? fmtMin(confirmedMin) : '0h'}</span>
+        </div>
+        <div class="hours-bar-wrap"><div class="hours-bar" data-uid="${s.id}" style="width:0%"></div></div>
+      `;
+      tr.appendChild(tdName);
+
+      dates.forEach(({ dateStr, dow, isToday }) => {
+        const td = document.createElement('td');
+        const cls = dow === 0 ? 'sun' : dow === 6 ? 'sat' : '';
+        td.className = `day-cell ${cls} ${isToday ? 'today-col' : ''}`;
+
+        if (!hasData) {
+          td.innerHTML = '';
+          tr.appendChild(td);
+          return;
+        }
+
+        const w = WISHES[s.id][dateStr];
+        const confirmed = CONFIRMED[s.id]?.[dateStr];
+        const isAvailable = w && w.type !== 'ng';
+        const isNg = !w || w.type === 'ng';
+
+        // 希望表示（ng・未入力は空白）
+        if (!w || w.type === 'ng') {
+          td.innerHTML = '';
+        } else if (w.type === 'ok') {
+          td.innerHTML = `<div class="cell-ok">終日<br>OK</div>`;
+        } else if (w.type === 'partial') {
+          const from = w.slot1?.from || '';
+          const to = w.slot1?.to || '';
+          td.innerHTML = `<div class="cell-partial">${from}<br>${to}</div>`;
+        }
+
+        // 確定シフトを重ねて表示
+        if (confirmed) {
+          td.innerHTML += `<div class="cell-confirmed">${confirmed.from}<br>${confirmed.to}</div>`;
+        }
+
+        // クリック処理
+        if (editMode) {
+          if (confirmed) {
+            // 確定済み → タップで編集・取消モーダル
+            td.classList.add('available');
+            td.onclick = () => openEditModal(s, dateStr, w);
+          } else if (isAvailable) {
+            // 出勤可能 → タップでシフト確定
+            td.classList.add('available');
+            td.onclick = () => openEditModal(s, dateStr, w);
+          } else {
+            // ng or 未回答 → タップ不可
+            td.classList.add('not-available');
+          }
+        } else {
+          // 通常モード → ok/partial のみタップ可
+          if (w && w.type !== 'ng') {
+            td.style.cursor = 'pointer';
+            td.onclick = () => showModal(s, dateStr, w);
+          } else {
+            td.style.cursor = 'default';
+          }
+        }
+
+        tr.appendChild(td);
+      });
+
+      tbody.appendChild(tr);
+    });
+
+    // 件数行
+    const trCount = document.createElement('tr');
+    trCount.className = 'count-row';
+    const tdCountLabel = document.createElement('td');
+    tdCountLabel.className = 'col-name';
+    tdCountLabel.textContent = '出勤可能人数';
+    trCount.appendChild(tdCountLabel);
+
+    dates.forEach(({ dateStr }) => {
+      const td = document.createElement('td');
+      let count = 0;
+      STAFF.forEach(s => {
+        if (!WISHES[s.id]) return;
+        const w = WISHES[s.id][dateStr];
+        if (w && w.type !== 'ng') count++;
+      });
+      td.innerHTML = count > 0
+        ? `<span class="count-badge">${count}</span>`
+        : `<span class="count-badge zero">${count}</span>`;
+      trCount.appendChild(td);
+    });
+    tbody.appendChild(trCount);
+
+    // 合計勤務時間行
+    const trHours = document.createElement('tr');
+    trHours.className = 'count-row';
+    const tdHoursLabel = document.createElement('td');
+    tdHoursLabel.className = 'col-name';
+    tdHoursLabel.textContent = '合計勤務時間';
+    trHours.appendChild(tdHoursLabel);
+
+    dates.forEach(({ dateStr }) => {
+      const td = document.createElement('td');
+      let totalMin = 0;
+      STAFF.forEach(s => {
+        const c = CONFIRMED[s.id]?.[dateStr];
+        if (!c) return;
+        const [fh, fm] = c.from.split(':').map(Number);
+        const [th, tm] = c.to.split(':').map(Number);
+        totalMin += (th * 60 + tm) - (fh * 60 + fm);
+      });
+      td.innerHTML = totalMin > 0
+        ? `<span class="count-badge" style="background:#555;">${fmtMin(totalMin)}</span>`
+        : `<span class="count-badge zero">-</span>`;
+      trHours.appendChild(td);
+    });
+    tbody.appendChild(trHours);
+
+    // バーの幅をチーム最大に合わせて更新
+    const maxMin = Math.max(...staffConfirmedMins, 1);
+    const avgMin = staffConfirmedMins.reduce((a,b)=>a+b,0) / (staffConfirmedMins.length || 1);
+    STAFF.forEach((s, i) => {
+      const min = staffConfirmedMins[i];
+      const pct = Math.round((min / maxMin) * 100);
+      const bar = document.querySelector(`.hours-bar[data-uid="${s.id}"]`);
+      if (bar) {
+        bar.style.width = pct + '%';
+        bar.style.background = min < avgMin * 0.9 ? '#93c5fd' : min > avgMin * 1.1 ? '#86efac' : '#e85d3a';
+      }
+    });
+  }
+
+  // ========== モーダル ==========
+  function showModal(staff, dateStr, w) {
+    const [y, m, d] = dateStr.split('-');
+    const dow = new Date(dateStr).getDay();
+    document.getElementById('modalTitle').textContent =
+      `${parseInt(m)}/${parseInt(d)}（${DAY_NAMES[dow]}） ${staff.name}`;
+
+    const typeLabel = w.type === 'ok' ? '終日OK' : w.type === 'ng' ? '出勤不可' : '時間指定';
+    const timeStr = w.slot1 ? `${w.slot1.from} 〜 ${w.slot1.to}` : '-';
+    const slot2Str = w.slot2 ? `${w.slot2.from} 〜 ${w.slot2.to}` : '';
+
+    document.getElementById('modalBody').innerHTML = `
+      <div class="modal-row">
+        <span>希望</span>
+        <span class="wish-type ${w.type}">${typeLabel}</span>
+      </div>
+      ${w.slot1 ? `<div class="modal-row"><span>時間帯①</span><span>${timeStr}</span></div>` : ''}
+      ${slot2Str ? `<div class="modal-row"><span>時間帯②</span><span>${slot2Str}</span></div>` : ''}
+    `;
+    document.getElementById('modalOverlay').classList.add('open');
+  }
+
+  function closeModal() {
+    document.getElementById('modalOverlay').classList.remove('open');
+  }
+  function closeModalOutside(e) {
+    if (e.target === document.getElementById('modalOverlay')) closeModal();
+  }
+
+  // ========== 確定版ビュー ==========
+  let confirmedViewMode = false;
+
+  function toggleConfirmedView() {
+    confirmedViewMode = !confirmedViewMode;
+    const btn = document.getElementById('confirmedViewBtn');
+    const wishView = document.getElementById('wishView');
+    const confirmedView = document.getElementById('confirmedView');
+    const editBtn = document.getElementById('editModeBtn');
+
+    if (confirmedViewMode) {
+      btn.textContent = '希望シフトに戻る';
+      btn.classList.add('active');
+      document.getElementById('pageTitle').textContent = '確定版シフト';
+      wishView.style.display = 'none';
+      confirmedView.style.display = 'block';
+      editBtn.style.display = 'none';
+      renderConfirmed();
+    } else {
+      btn.textContent = '確定版を見る';
+      btn.classList.remove('active');
+      document.getElementById('pageTitle').textContent = 'シフト希望 一覧';
+      wishView.style.display = 'block';
+      confirmedView.style.display = 'none';
+      editBtn.style.display = 'flex';
+    }
+  }
+
+  function renderConfirmed() {
+    const today = new Date(); today.setHours(0,0,0,0);
+    const start = new Date(rangeStart); start.setHours(0,0,0,0);
+
+    let days;
+    if (periodMode === 'month') {
+      start.setDate(1);
+      days = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+    } else if (periodMode === 'half') {
+      const periodEnd = getShiftPeriodEnd(start);
+      days = Math.round((periodEnd - start) / 86400000) + 1;
+    } else {
+      days = PERIOD_DAYS[periodMode];
+    }
+
+    const dates = [];
+    for (let i = 0; i < days; i++) {
+      const date = new Date(start);
+      date.setDate(start.getDate() + i);
+      const dateStr = fmt(date);
+      const dow = date.getDay();
+      const isToday = date.getTime() === today.getTime();
+      dates.push({ d: date.getDate(), dateStr, dow, isToday });
+    }
+
+    // ヘッダー
+    const thead = document.getElementById('confirmedHead');
+    thead.innerHTML = '';
+    const trHead = document.createElement('tr');
+    const thName = document.createElement('th');
+    thName.className = 'col-name';
+    thName.innerHTML = '<div class="th-name">スタッフ</div>';
+    trHead.appendChild(thName);
+    dates.forEach(({ d, dow, isToday }) => {
+      const th = document.createElement('th');
+      const cls = dow === 0 ? 'sun' : dow === 6 ? 'sat' : '';
+      th.className = `th-date ${cls} ${isToday ? 'today-col' : ''}`;
+      th.innerHTML = `<span class="date-num">${d}</span><span class="date-dow">${DAY_NAMES[dow]}</span>`;
+      trHead.appendChild(th);
+    });
+    thead.appendChild(trHead);
+
+    // ボディ
+    const tbody = document.getElementById('confirmedBody');
+    tbody.innerHTML = '';
+    let totalDays = 0, totalMin = 0;
+
+    STAFF.forEach(s => {
+      const tr = document.createElement('tr');
+      const tdName = document.createElement('td');
+      tdName.className = 'col-name';
+
+      // この期間の確定時間
+      let personMin = 0;
+      dates.forEach(({ dateStr }) => {
+        const c = CONFIRMED[s.id]?.[dateStr];
+        if (!c) return;
+        const [fh,fm] = c.from.split(':').map(Number);
+        const [th,tm] = c.to.split(':').map(Number);
+        personMin += (th*60+tm) - (fh*60+fm);
+      });
+
+      tdName.innerHTML = `
+        <div class="staff-name-cell">${s.name}</div>
+        <div class="staff-sub" style="display:flex;justify-content:space-between;">
+          <span style="color:#aaa;font-size:10px;">期間合計</span>
+          <span style="font-size:12px;font-weight:700;color:#e85d3a;">${personMin > 0 ? fmtMin(personMin) : '-'}</span>
+        </div>
+      `;
+      tr.appendChild(tdName);
+
+      dates.forEach(({ dateStr, dow, isToday }) => {
+        const td = document.createElement('td');
+        const cls = dow === 0 ? 'sun' : dow === 6 ? 'sat' : '';
+        td.className = `day-cell ${cls} ${isToday ? 'today-col' : ''}`;
+        const c = CONFIRMED[s.id]?.[dateStr];
+        if (c) {
+          td.innerHTML = `<div class="cell-shift">${c.from}<br>${c.to}</div>`;
+          totalDays++;
+          const [fh,fm] = c.from.split(':').map(Number);
+          const [th,tm] = c.to.split(':').map(Number);
+          totalMin += (th*60+tm) - (fh*60+fm);
+        }
+        tr.appendChild(td);
+      });
+
+      tbody.appendChild(tr);
+    });
+
+    // 合計行（出勤人数・時間）
+    const trCount = document.createElement('tr');
+    trCount.className = 'count-row';
+    const tdLabel = document.createElement('td');
+    tdLabel.className = 'col-name';
+    tdLabel.textContent = '出勤人数';
+    trCount.appendChild(tdLabel);
+    dates.forEach(({ dateStr }) => {
+      const td = document.createElement('td');
+      const cnt = STAFF.filter(s => CONFIRMED[s.id]?.[dateStr]).length;
+      td.innerHTML = cnt > 0 ? `<span class="count-badge">${cnt}</span>` : `<span class="count-badge zero">-</span>`;
+      trCount.appendChild(td);
+    });
+    tbody.appendChild(trCount);
+
+    const trHrs = document.createElement('tr');
+    trHrs.className = 'count-row';
+    const tdHrsLabel = document.createElement('td');
+    tdHrsLabel.className = 'col-name';
+    tdHrsLabel.textContent = '合計時間';
+    trHrs.appendChild(tdHrsLabel);
+    dates.forEach(({ dateStr }) => {
+      const td = document.createElement('td');
+      let min = 0;
+      STAFF.forEach(s => {
+        const c = CONFIRMED[s.id]?.[dateStr];
+        if (!c) return;
+        const [fh,fm] = c.from.split(':').map(Number);
+        const [th,tm] = c.to.split(':').map(Number);
+        min += (th*60+tm) - (fh*60+fm);
+      });
+      td.innerHTML = min > 0 ? `<span class="count-badge" style="background:#555;">${fmtMin(min)}</span>` : `<span class="count-badge zero">-</span>`;
+      trHrs.appendChild(td);
+    });
+    tbody.appendChild(trHrs);
+
+    // 期間サマリー
+    const summary = document.getElementById('confirmedSummary');
+    const staffConfirmed = STAFF.filter(s => dates.some(({dateStr}) => CONFIRMED[s.id]?.[dateStr])).length;
+    summary.innerHTML = `
+      <div class="confirmed-summary-title">期間合計（${document.getElementById('monthLabel').textContent}）</div>
+      <div class="confirmed-summary-cards">
+        <div class="confirmed-summary-card">
+          <div class="cs-num">${staffConfirmed}</div>
+          <div class="cs-label">出勤スタッフ数</div>
+        </div>
+        <div class="confirmed-summary-card">
+          <div class="cs-num">${totalDays}</div>
+          <div class="cs-label">総出勤日数</div>
+        </div>
+        <div class="confirmed-summary-card">
+          <div class="cs-num">${fmtMin(totalMin)}</div>
+          <div class="cs-label">総勤務時間</div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ========== ページタブ切り替え ==========
+  function switchPage(page) {
+    document.getElementById('tabShift').classList.toggle('active', page === 'shift');
+    document.getElementById('tabAttendance').classList.toggle('active', page === 'attendance');
+    document.getElementById('shiftPage').classList.toggle('hidden', page !== 'shift');
+    document.getElementById('attendancePage').classList.toggle('active', page === 'attendance');
+    if (page === 'attendance') renderAttendance();
+  }
+
+  // ========== 勤怠サンプルデータ ==========
+  // 実際はAPIから取得: fetch('/api/attendance?date=YYYY-MM-DD')
+  const ATTENDANCE = {
+    '2026-04-01': {
+      'u001': { status: 'done', checkIn: '09:58', checkOut: '15:08', breakMin: 0 },
+      'u003': { status: 'done', checkIn: '13:03', checkOut: '18:05', breakMin: 0 },
+      'u006': { status: 'done', checkIn: '09:01', checkOut: '17:15', breakMin: 60 },
+    },
+    '2026-04-02': {
+      'u002': { status: 'done', checkIn: '09:02', checkOut: '17:05', breakMin: 60 },
+      'u004': { status: 'done', checkIn: '08:58', checkOut: '17:10', breakMin: 60 },
+      'u007': { status: 'done', checkIn: '10:05', checkOut: '15:00', breakMin: 0 },
+    },
+    '2026-04-03': {
+      'u001': { status: 'done', checkIn: '09:00', checkOut: '17:05', breakMin: 60 },
+      'u005': { status: 'done', checkIn: '10:01', checkOut: '14:55', breakMin: 0 },
+      'u008': { status: 'done', checkIn: '09:05', checkOut: '17:00', breakMin: 60 },
+    },
+    '2026-04-04': {
+      'u003': { status: 'done', checkIn: '09:02', checkOut: '14:12', breakMin: 0 },
+      'u006': { status: 'done', checkIn: '09:58', checkOut: '15:03', breakMin: 0 },
+    },
+    '2026-04-05': {
+      'u002': { status: 'done', checkIn: '10:00', checkOut: '15:10', breakMin: 0 },
+      'u005': { status: 'done', checkIn: '08:59', checkOut: '14:05', breakMin: 0 },
+      'u007': { status: 'done', checkIn: '09:03', checkOut: '17:00', breakMin: 60 },
+    },
+    '2026-04-06': {
+      'u001': { status: 'done', checkIn: '10:02', checkOut: '15:08', breakMin: 0 },
+      'u004': { status: 'done', checkIn: '10:00', checkOut: '15:05', breakMin: 0 },
+      'u008': { status: 'done', checkIn: '09:57', checkOut: '15:00', breakMin: 0 },
+    },
+    '2026-04-07': {
+      'u003': { status: 'done', checkIn: '10:05', checkOut: '15:10', breakMin: 0 },
+      'u006': { status: 'done', checkIn: '09:00', checkOut: '17:08', breakMin: 60 },
+    },
+    '2026-04-08': {
+      'u002': { status: 'done', checkIn: '09:01', checkOut: '17:05', breakMin: 60 },
+      'u005': { status: 'done', checkIn: '10:02', checkOut: '15:00', breakMin: 0 },
+      'u007': { status: 'done', checkIn: '10:00', checkOut: '14:58', breakMin: 0 },
+    },
+    '2026-04-09': {
+      'u001': { status: 'done', checkIn: '12:58', checkOut: '18:10', breakMin: 0 },
+      'u004': { status: 'done', checkIn: '13:05', checkOut: '18:00', breakMin: 0 },
+      'u008': { status: 'done', checkIn: '09:03', checkOut: '17:05', breakMin: 60 },
+    },
+    '2026-04-10': {
+      'u003': { status: 'done', checkIn: '09:00', checkOut: '17:10', breakMin: 60 },
+      'u006': { status: 'done', checkIn: '09:58', checkOut: '15:05', breakMin: 0 },
+    },
+    '2026-04-11': {
+      'u002': { status: 'done', checkIn: '10:03', checkOut: '15:08', breakMin: 0 },
+      'u005': { status: 'done', checkIn: '09:01', checkOut: '17:00', breakMin: 60 },
+      'u007': { status: 'done', checkIn: '12:57', checkOut: '18:05', breakMin: 0 },
+    },
+    '2026-04-12': {
+      'u001': { status: 'done', checkIn: '10:00', checkOut: '15:05', breakMin: 0 },
+      'u004': { status: 'done', checkIn: '09:02', checkOut: '17:08', breakMin: 60 },
+      'u008': { status: 'done', checkIn: '10:05', checkOut: '15:00', breakMin: 0 },
+    },
+    '2026-04-13': {
+      'u003': { status: 'done', checkIn: '09:59', checkOut: '15:10', breakMin: 0 },
+      'u006': { status: 'done', checkIn: '09:02', checkOut: '14:08', breakMin: 0 },
+    },
+    '2026-04-14': {
+      'u002': { status: 'done', checkIn: '09:00', checkOut: '17:05', breakMin: 60 },
+      'u005': { status: 'done', checkIn: '10:02', checkOut: '15:05', breakMin: 0 },
+    },
+    '2026-04-15': {
+      'u008': { status: 'done', checkIn: '09:05', checkOut: '17:10', breakMin: 60 },
+    },
+    '2026-04-17': {
+      'u001': { status: 'done',     checkIn: '10:28', checkOut: '15:05', breakMin: 0 },
+      'u002': { status: 'done',     checkIn: '10:31', checkOut: '14:22', breakMin: 0 },
+      'u005': { status: 'working',  checkIn: '16:32', checkOut: null,    breakMin: 0 },
+      'u007': { status: 'break',    checkIn: '16:35', checkOut: null,    breakMin: 0 },
+      'u008': { status: 'done',     checkIn: '10:29', checkOut: '15:02', breakMin: 30 },
+    },
+  };
+
+  let attDate = new Date();
+  let attViewMode = 'day';
+  let attRangeStart = new Date();
+
+  function attFmt(date) {
+    return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+  }
+
+  function setAttView(mode) {
+    attViewMode = mode;
+    document.querySelectorAll('.att-view-tab').forEach((t, i) => {
+      t.classList.toggle('active', ['day','week','half','month'][i] === mode);
+    });
+    if (mode === 'day') {
+      document.getElementById('attDayView').style.display = 'block';
+      document.getElementById('attGridView').style.display = 'none';
+      renderAttendance();
+    } else {
+      document.getElementById('attDayView').style.display = 'none';
+      document.getElementById('attGridView').style.display = 'block';
+      const now = new Date();
+      if (mode === 'half') {
+        attRangeStart = getShiftPeriodStart(now);
+      } else if (mode === 'week') {
+        const dow = now.getDay();
+        const mon = new Date(now);
+        mon.setDate(now.getDate() - (dow === 0 ? 6 : dow - 1));
+        attRangeStart = mon;
+      } else if (mode === 'month') {
+        attRangeStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      }
+      renderAttGrid();
+    }
+  }
+
+  function attNav(dir) {
+    if (attViewMode === 'day') {
+      attDate.setDate(attDate.getDate() + dir);
+      renderAttendance();
+    } else if (attViewMode === 'week') {
+      attRangeStart = new Date(attRangeStart);
+      attRangeStart.setDate(attRangeStart.getDate() + dir * 7);
+      renderAttGrid();
+    } else if (attViewMode === 'half') {
+      attRangeStart = nextShiftPeriod(attRangeStart, dir);
+      renderAttGrid();
+    } else if (attViewMode === 'month') {
+      attRangeStart = new Date(attRangeStart);
+      attRangeStart.setMonth(attRangeStart.getMonth() + dir);
+      renderAttGrid();
+    }
+  }
+
+  function renderAttGrid() {
+    const today = new Date(); today.setHours(0,0,0,0);
+    const start = new Date(attRangeStart); start.setHours(0,0,0,0);
+    const DOW_NAMES = ['日','月','火','水','木','金','土'];
+
+    let days;
+    if (attViewMode === 'month') {
+      start.setDate(1);
+      days = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+    } else if (attViewMode === 'half') {
+      const periodEnd = getShiftPeriodEnd(start);
+      days = Math.round((periodEnd - start) / 86400000) + 1;
+    } else {
+      days = 7;
+    }
+
+    const end = new Date(start);
+    end.setDate(start.getDate() + days - 1);
+
+    // ラベル
+    const sy = start.getFullYear(), sm = start.getMonth()+1, sd = start.getDate();
+    const ey = end.getFullYear(), em = end.getMonth()+1, ed = end.getDate();
+    document.getElementById('attDateLabel').textContent = sy === ey
+      ? `${sy}年 ${sm}/${sd} 〜 ${em}/${ed}`
+      : `${sy}年${sm}/${sd} 〜 ${ey}年${em}/${ed}`;
+
+    // 日付配列
+    const dates = [];
+    for (let i = 0; i < days; i++) {
+      const date = new Date(start);
+      date.setDate(start.getDate() + i);
+      const dateStr = attFmt(date);
+      const dow = date.getDay();
+      dates.push({ d: date.getDate(), dateStr, dow, isToday: date.getTime() === today.getTime() });
+    }
+
+    // ヘッダー
+    const thead = document.getElementById('attGridHead');
+    thead.innerHTML = '';
+    const trH = document.createElement('tr');
+    const thN = document.createElement('th');
+    thN.className = 'agcol-name';
+    thN.textContent = 'スタッフ';
+    trH.appendChild(thN);
+    dates.forEach(({ d, dow, isToday }) => {
+      const th = document.createElement('th');
+      const color = dow === 0 ? '#d93025' : dow === 6 ? '#1a73e8' : '#333';
+      th.innerHTML = `<span style="color:${isToday ? '#e85d3a' : color};font-weight:700;">${d}</span><br><small style="color:#aaa;">${DOW_NAMES[dow]}</small>`;
+      if (isToday) th.style.background = '#fff8f6';
+      trH.appendChild(th);
+    });
+    const thTotal = document.createElement('th');
+    thTotal.textContent = '合計';
+    thTotal.style.borderLeft = '2px solid #e0e0e0';
+    trH.appendChild(thTotal);
+    thead.appendChild(trH);
+
+    // ボディ
+    const tbody = document.getElementById('attGridBody');
+    tbody.innerHTML = '';
+
+    STAFF.forEach(s => {
+      const tr = document.createElement('tr');
+      const tdN = document.createElement('td');
+      tdN.className = 'agcol-name';
+
+      let personTotalMin = 0;
+      dates.forEach(({ dateStr }) => {
+        const rec = ATTENDANCE[dateStr]?.[s.id];
+        if (rec && rec.status === 'done') personTotalMin += calcWorkMin(rec);
+      });
+
+      tdN.innerHTML = `<div style="font-size:12px;font-weight:700;color:#333;">${s.name}</div>`;
+      tr.appendChild(tdN);
+
+      dates.forEach(({ dateStr, dow, isToday }) => {
+        const td = document.createElement('td');
+        if (isToday) td.style.background = '#fff8f6';
+        else if (dow === 0) td.style.background = '#fff5f5';
+        else if (dow === 6) td.style.background = '#f5f8ff';
+
+        const rec = ATTENDANCE[dateStr]?.[s.id];
+        const conf = CONFIRMED[s.id]?.[dateStr];
+
+        if (rec) {
+          if (rec.status === 'done') {
+            const workMin = calcWorkMin(rec);
+            td.innerHTML = `<div class="ag-cell-done">${fmtMin(workMin)}<small>${rec.checkIn}〜${rec.checkOut}</small></div>`;
+          } else if (rec.status === 'working') {
+            td.innerHTML = `<div class="ag-cell-working">出勤中</div>`;
+          } else if (rec.status === 'break') {
+            td.innerHTML = `<div class="ag-cell-break">休憩中</div>`;
+          }
+        } else if (conf) {
+          td.innerHTML = `<span class="ag-cell-scheduled">—</span>`;
+        }
+        tr.appendChild(td);
+      });
+
+      const tdTotal = document.createElement('td');
+      tdTotal.className = 'agcol-total';
+      tdTotal.textContent = personTotalMin > 0 ? fmtMin(personTotalMin) : '-';
+      tr.appendChild(tdTotal);
+
+      tbody.appendChild(tr);
+    });
+
+    // 出勤人数行
+    const trCount = document.createElement('tr');
+    trCount.className = 'ag-count-row';
+    const tdCntLabel = document.createElement('td');
+    tdCntLabel.className = 'agcol-name';
+    tdCntLabel.textContent = '出勤人数';
+    trCount.appendChild(tdCntLabel);
+    dates.forEach(({ dateStr }) => {
+      const td = document.createElement('td');
+      const cnt = STAFF.filter(s => {
+        const rec = ATTENDANCE[dateStr]?.[s.id];
+        return rec && ['done','working','break'].includes(rec.status);
+      }).length;
+      td.innerHTML = cnt > 0
+        ? `<span class="count-badge" style="font-size:10px;padding:1px 5px;">${cnt}</span>`
+        : `<span style="color:#ddd;">-</span>`;
+      trCount.appendChild(td);
+    });
+    const tdCntTotal = document.createElement('td');
+    tdCntTotal.className = 'agcol-total';
+    tdCntTotal.textContent = '';
+    trCount.appendChild(tdCntTotal);
+    tbody.appendChild(trCount);
+
+    // 合計時間行
+    const trHours = document.createElement('tr');
+    trHours.className = 'ag-count-row';
+    const tdHrsLabel = document.createElement('td');
+    tdHrsLabel.className = 'agcol-name';
+    tdHrsLabel.textContent = '合計時間';
+    trHours.appendChild(tdHrsLabel);
+    let grandTotal = 0, grandBreakMin = 0, noBreakGrand = 0, breakGrand = 0;
+    let noBreakPersons = new Set(), breakPersons = new Set();
+    dates.forEach(({ dateStr }) => {
+      const td = document.createElement('td');
+      let min = 0;
+      STAFF.forEach(s => {
+        const rec = ATTENDANCE[dateStr]?.[s.id];
+        if (rec && rec.status === 'done') {
+          const m = calcWorkMin(rec);
+          min += m;
+          grandBreakMin += rec.breakMin;
+          if (rec.breakMin > 0) { breakGrand += m; breakPersons.add(s.id); }
+          else { noBreakGrand += m; noBreakPersons.add(s.id); }
+        }
+      });
+      grandTotal += min;
+      td.innerHTML = min > 0
+        ? `<span style="font-size:10px;font-weight:700;color:#555;">${fmtMin(min)}</span>`
+        : `<span style="color:#ddd;">-</span>`;
+      trHours.appendChild(td);
+    });
+    const tdHrsTotal = document.createElement('td');
+    tdHrsTotal.className = 'agcol-total';
+    tdHrsTotal.textContent = grandTotal > 0 ? fmtMin(grandTotal) : '-';
+    trHours.appendChild(tdHrsTotal);
+    tbody.appendChild(trHours);
+
+    // 期間合計サマリー
+    const gridSummary = document.getElementById('attGridSummary');
+    if (grandTotal > 0) {
+      gridSummary.innerHTML = `
+        <div class="att-period-summary">
+          <div class="att-period-summary-title">出勤合計時間（休憩時間を含まない）</div>
+          <div class="att-period-total">${fmtMin(grandTotal)}</div>
+        </div>`;
+    } else {
+      gridSummary.innerHTML = '';
+    }
+  }
+  function calcWorkMin(rec) {
+    if (!rec.checkIn) return 0;
+    const [ih, im] = rec.checkIn.split(':').map(Number);
+    const now = rec.checkOut
+      ? (() => { const [oh,om] = rec.checkOut.split(':').map(Number); return oh*60+om; })()
+      : (new Date().getHours()*60 + new Date().getMinutes());
+    return Math.max(0, now - (ih*60+im) - rec.breakMin);
+  }
+
+  function renderAttendance() {
+    const dateStr = attFmt(attDate);
+    const dow = attDate.getDay();
+    const isToday = attFmt(new Date()) === dateStr;
+    const dowNames = ['日','月','火','水','木','金','土'];
+    document.getElementById('attDateLabel').textContent =
+      `${attDate.getMonth()+1}/${attDate.getDate()}（${dowNames[dow]}）${isToday ? '　今日' : ''}`;
+
+    const dayData = ATTENDANCE[dateStr] || {};
+    let cntWorking = 0, cntBreak = 0, cntDone = 0, cntAbsent = 0;
+
+    const rows = STAFF.map(s => {
+      const rec = dayData[s.id];
+      const confirmedShift = CONFIRMED[s.id]?.[dateStr];
+      if (!rec && !confirmedShift) return null; // シフトなし・記録なし → 非表示
+
+      let status, badgeClass, dotClass, badgeLabel;
+      if (!rec) {
+        status = 'scheduled'; badgeClass = 'scheduled'; dotClass = 'scheduled';
+        badgeLabel = `${confirmedShift.from}〜`;
+        cntAbsent++;
+      } else {
+        status = rec.status;
+        badgeClass = rec.status;
+        dotClass = rec.status;
+        badgeLabel = rec.status === 'working' ? '出勤中'
+                   : rec.status === 'break'   ? '休憩中'
+                   : '退勤済';
+        if (rec.status === 'working') cntWorking++;
+        else if (rec.status === 'break') cntBreak++;
+        else if (rec.status === 'done') cntDone++;
+      }
+
+      const workMin = rec ? calcWorkMin(rec) : 0;
+      const workStr = workMin > 0 ? fmtMin(workMin) : '-';
+      const checkInStr  = rec?.checkIn  || '-';
+      const checkOutStr = rec?.checkOut || (rec?.status !== 'done' ? '勤務中' : '-');
+      const breakStr = rec?.breakMin > 0 ? `${rec.breakMin}分` : '-';
+
+      return `
+        <div class="att-row">
+          <div class="att-status-dot ${dotClass}"></div>
+          <div class="att-main">
+            <div class="att-name-row">
+              <span class="att-name">${s.name}</span>
+              <span class="att-badge ${badgeClass}">${badgeLabel}</span>
+            </div>
+            <div class="att-time-info">
+              <div class="att-time-chip"><span>出勤</span>${checkInStr}</div>
+              <div class="att-time-chip"><span>退勤</span>${checkOutStr}</div>
+              ${rec?.breakMin > 0 ? `<div class="att-time-chip"><span>休憩</span>${breakStr}</div>` : ''}
+              ${workMin > 0 ? `<span class="att-total">${workStr}</span>` : ''}
+            </div>
+          </div>
+        </div>`;
+    }).filter(Boolean);
+
+    document.getElementById('attWorking').textContent = cntWorking;
+    document.getElementById('attBreak').textContent = cntBreak;
+    document.getElementById('attDone').textContent = cntDone;
+    document.getElementById('attAbsent').textContent = cntAbsent;
+    document.getElementById('attList').innerHTML = rows.join('') ||
+      '<p style="text-align:center;color:#aaa;font-size:13px;padding:32px 0;">この日のシフトはありません</p>';
+
+    // 合計サマリー（退勤済のみ）
+    let totalWorkMin = 0, totalBreakMin = 0;
+    let noBreakWorkMin = 0, breakWorkMin = 0;
+    let noBreakCount = 0, breakCount = 0;
+    STAFF.forEach(s => {
+      const rec = dayData[s.id];
+      if (!rec || rec.status !== 'done') return;
+      const min = calcWorkMin(rec);
+      totalWorkMin += min;
+      totalBreakMin += rec.breakMin;
+      if (rec.breakMin > 0) { breakWorkMin += min; breakCount++; }
+      else { noBreakWorkMin += min; noBreakCount++; }
+    });
+    const rawTotal = totalWorkMin + totalBreakMin;
+    const summaryEl = document.getElementById('attDaySummary');
+    if (totalWorkMin > 0) {
+      summaryEl.innerHTML = `
+        <div class="att-period-summary">
+          <div class="att-period-summary-title">出勤合計時間（休憩時間を含まない）</div>
+          <div class="att-period-total">${fmtMin(totalWorkMin)}</div>
+        </div>`;
+    } else {
+      summaryEl.innerHTML = '';
+    }
+  }
+
+  // ========== localStorage連携 ==========
+  function loadWishesFromStorage() {
+    const saved = localStorage.getItem('haruki_wishes');
+    if (!saved) {
+      showSyncToast('まだ提出されたシフト希望がありません');
+      return;
+    }
+    const stored = JSON.parse(saved);
+    let updated = [];
+    STAFF.forEach(s => {
+      if (stored[s.id] !== undefined) {
+        WISHES[s.id] = stored[s.id];
+        updated.push(s.name);
+      }
+    });
+    if (updated.length === 0) {
+      showSyncToast('新しい希望データはありません');
+      return;
+    }
+    render();
+    if (confirmedViewMode) renderConfirmed();
+    showSyncToast(`✅ ${updated.length}人分の希望を読み込みました`);
+  }
+
+  function showSyncToast(msg) {
+    let t = document.getElementById('syncToast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'syncToast';
+      t.style.cssText = `position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+        background:rgba(40,40,40,0.88);color:white;padding:10px 20px;border-radius:20px;
+        font-size:13px;font-family:'Sawarabi Mincho',serif;opacity:0;transition:opacity 0.3s;
+        pointer-events:none;white-space:nowrap;z-index:999;`;
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.style.opacity = '1';
+    setTimeout(() => { t.style.opacity = '0'; }, 2500);
+  }
+
+  // 起動時にlocalStorageがあれば自動読み込み
+  loadWishesFromStorage();
+
+  rangeStart = getShiftPeriodStart(new Date());
+  render();
+</script>
+</body>
+</html>

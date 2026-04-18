@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>はるき シフト管理</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sawarabi+Mincho&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    button, input, select { font-family: 'Sawarabi Mincho', serif; }
+    button:not(.nav-item):not(.month-nav button):not(#btnListView):not(#btnCalView) {
+      border-radius: 999px !important;
+    }
+
+    body {
+      font-family: 'Sawarabi Mincho', serif;
+      background: #f5f5f5;
+      color: #333;
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      position: relative;
+      padding-bottom: 70px;
+    }
+
+    /* ヘッダー */
+    .header {
+      background: #e85d3a;
+      color: white;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header h1 { font-size: 17px; font-weight: 700; }
+    .header .store-name { font-size: 12px; opacity: 0.85; }
+
+    /* ページ */
+    .page { display: none; padding: 16px; }
+    .page.active { display: block; }
+
+    /* ホーム */
+    .greeting { font-size: 15px; color: #555; margin-bottom: 16px; }
+    .greeting strong { color: #e85d3a; }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .card-title {
+      font-size: 12px;
+      color: #999;
+      margin-bottom: 8px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* 今日のシフト */
+    .today-shift {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .shift-time {
+      font-size: 28px;
+      font-weight: 700;
+      color: #e85d3a;
+      line-height: 1;
+    }
+    .shift-info { font-size: 13px; color: #666; }
+    .shift-badge {
+      display: inline-block;
+      background: #fff3f0;
+      color: #e85d3a;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 20px;
+      margin-top: 4px;
+    }
+    .no-shift { color: #bbb; font-size: 14px; }
+
+    /* 今週のスケジュール */
+    .week-list { display: flex; flex-direction: column; gap: 8px; }
+    .week-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .week-item:last-child { border-bottom: none; }
+    .week-day {
+      width: 36px;
+      text-align: center;
+    }
+    .week-day .day-name { font-size: 11px; color: #999; }
+    .week-day .day-num { font-size: 16px; font-weight: 700; }
+    .week-day.today .day-num { color: #e85d3a; }
+    .week-day.sun .day-name, .week-day.sun .day-num { color: #e05252; }
+    .week-day.sat .day-name, .week-day.sat .day-num { color: #5a8ee8; }
+    .week-shift {
+      flex: 1;
+      font-size: 13px;
+    }
+    .week-shift.work { color: #333; }
+    .week-shift.off { color: #bbb; }
+    .week-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #ddd;
+    }
+    .week-dot.work { background: #e85d3a; }
+
+    /* シフト希望 */
+    .month-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .month-nav button {
+      background: none;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 14px;
+      cursor: pointer;
+      color: #555;
+    }
+    .month-nav .month-label { font-size: 16px; font-weight: 700; }
+
+    .calendar {
+      background: white;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      margin-bottom: 16px;
+    }
+    .cal-header {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      background: #fafafa;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .cal-header span {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: #999;
+      padding: 8px 0;
+    }
+    .cal-header span:first-child { color: #e05252; }
+    .cal-header span:last-child { color: #5a8ee8; }
+
+    .cal-body {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+    }
+    .cal-day {
+      aspect-ratio: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.1s;
+      position: relative;
+    }
+    .cal-day:active { opacity: 0.7; }
+    .cal-day.empty { cursor: default; }
+    .cal-day.today .day-num {
+      background: #e85d3a;
+      color: white;
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cal-day.sun { color: #e05252; }
+    .cal-day.sat { color: #5a8ee8; }
+
+    .cal-day.ok { background: #e8f0fe; }
+    .cal-day.ok .day-num { color: #3b6fd4; font-weight: 700; }
+    .cal-day.ng { background: #fdecea; }
+    .cal-day.ng .day-num { color: #d93025; font-weight: 700; }
+    .cal-day.partial { background: #e6f4ea; }
+    .cal-day.partial .day-num { color: #2e7d32; font-weight: 700; }
+    .cal-day.bulk-selected { outline: 2.5px solid #3b6fd4; outline-offset: -2px; }
+    .cal-day.bulk-selected::after {
+      content: '✓';
+      position: absolute;
+      top: 1px; right: 3px;
+      font-size: 9px;
+      color: #3b6fd4;
+      font-weight: 700;
+    }
+
+    /* 凡例 */
+    .legend {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: #666;
+    }
+    .legend-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+    }
+
+    /* 希望入力モーダル */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 200;
+      align-items: flex-end;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: white;
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      border-radius: 20px 20px 0 0;
+      padding: 20px;
+    }
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+    .modal-date {
+      text-align: center;
+      font-size: 20px;
+      font-weight: 700;
+      color: #e85d3a;
+      margin-bottom: 20px;
+    }
+    .wish-options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .wish-btn {
+      padding: 14px;
+      border-radius: 10px;
+      border: 2px solid #eee;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      background: white;
+      transition: all 0.15s;
+    }
+    .wish-btn.ok { border-color: #3b6fd4; color: #3b6fd4; }
+    .wish-btn.ok.selected { background: #3b6fd4; color: white; }
+    .wish-btn.ng { border-color: #d93025; color: #d93025; }
+    .wish-btn.ng.selected { background: #d93025; color: white; }
+    .wish-btn.any { border-color: #2e7d32; color: #2e7d32; }
+    .wish-btn.any.selected { background: #2e7d32; color: white; }
+
+    .time-options {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .time-options.show { display: flex; }
+    .time-label { font-size: 13px; color: #666; margin-bottom: 4px; }
+    .time-select {
+      display: flex;
+      gap: 8px;
+    }
+    .time-select select {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+    }
+    .btn-cancel {
+      flex: 1;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      background: white;
+      font-size: 15px;
+      cursor: pointer;
+      color: #666;
+    }
+    .btn-save {
+      flex: 2;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: #e85d3a;
+      color: white;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 提出ボタン */
+    .submit-area { text-align: center; }
+    .btn-submit {
+      width: 100%;
+      padding: 14px;
+      background: #e85d3a;
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-submit:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    .submit-note { font-size: 12px; color: #999; margin-top: 8px; }
+
+    /* シフト確認 */
+    .confirmed-month {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .confirmed-month button {
+      background: none;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 14px;
+      cursor: pointer;
+      color: #555;
+    }
+
+    .shift-list { display: flex; flex-direction: column; gap: 8px; }
+    .shift-item {
+      background: white;
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .shift-item .s-date {
+      text-align: center;
+      min-width: 40px;
+    }
+    .shift-item .s-date .s-day { font-size: 10px; color: #999; }
+    .shift-item .s-date .s-num { font-size: 18px; font-weight: 700; }
+    .shift-item .s-date.sun .s-num { color: #e05252; }
+    .shift-item .s-date.sat .s-num { color: #5a8ee8; }
+    .shift-item .s-divider { width: 1px; height: 36px; background: #f0f0f0; }
+    .shift-item .s-detail { flex: 1; }
+    .shift-item .s-time { font-size: 15px; font-weight: 700; }
+    .shift-item .s-store { font-size: 12px; color: #999; margin-top: 2px; }
+    .shift-item .s-hours {
+      font-size: 12px;
+      color: #e85d3a;
+      font-weight: 600;
+      background: #fff3f0;
+      padding: 3px 8px;
+      border-radius: 20px;
+    }
+
+    .month-summary {
+      background: white;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-around;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .summary-item { text-align: center; }
+    .summary-item .s-val { font-size: 22px; font-weight: 700; color: #e85d3a; }
+    .summary-item .s-label { font-size: 11px; color: #999; margin-top: 2px; }
+
+    /* 勤怠 */
+    .att-wrap { padding: 20px 16px; }
+    .att-date { font-size: 13px; color: #999; margin-bottom: 2px; }
+    .att-shift-info { font-size: 14px; font-weight: 600; color: #555; margin-bottom: 24px; }
+
+    .att-main-btn {
+      width: 160px; height: 160px;
+      border-radius: 50%;
+      border: none;
+      font-size: 20px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin: 0 auto 28px;
+      transition: transform 0.1s, box-shadow 0.1s;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+    }
+    .att-main-btn:active { transform: scale(0.95); }
+    .att-main-btn .btn-icon { font-size: 36px; }
+    .att-main-btn.state-off { background: #e85d3a; color: white; }
+    .att-main-btn.state-working { background: #4caf50; color: white; }
+    .att-main-btn.state-break { background: #ff9800; color: white; }
+
+    .att-confirm-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: 300;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .att-confirm-overlay.open { display: flex; }
+    .att-confirm-card {
+      background: white;
+      border-radius: 24px;
+      padding: 36px 28px;
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+      animation: popIn 0.18s ease;
+    }
+    @keyframes popIn {
+      from { transform: scale(0.92); opacity: 0; }
+      to   { transform: scale(1);    opacity: 1; }
+    }
+    .att-confirm-title { font-size: 22px; font-weight: 800; margin-bottom: 28px; color: #222; }
+    .att-confirm-btns { display: flex; flex-direction: column; gap: 14px; align-items: center; }
+    .att-confirm-btns button {
+      width: 100%; padding: 18px;
+      border-radius: 999px;
+      border: none;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .att-confirm-btns button:active { opacity: 0.8; transform: scale(0.97); }
+    .att-confirm-btns.row { flex-direction: row; flex-wrap: nowrap; gap: 12px; }
+    .att-confirm-btns.row button { flex: 1; white-space: nowrap; font-size: 17px; padding: 18px 10px; }
+    .btn-yes-in  { background: #e85d3a; color: white; }
+    .btn-yes-out { background: #e85d3a; color: white; }
+    .btn-yes-break { background: #ff9800; color: white; }
+    .btn-yes-break-end { background: #4caf50; color: white; }
+    .btn-no  { background: #f0f0f0; color: #666; }
+
+    .att-action-btns { display: flex; gap: 10px; margin-bottom: 16px; }
+    .att-action-btns button {
+      flex: 1; padding: 14px;
+      border-radius: 12px;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .att-log {
+      background: white;
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .att-log-title { font-size: 13px; color: #999; font-weight: 600; margin-bottom: 10px; }
+    .att-log-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid #f5f5f5;
+    }
+    .att-log-item:last-child { border-bottom: none; }
+    .att-log-label { font-size: 13px; color: #666; }
+    .att-log-val { font-size: 14px; font-weight: 600; }
+
+    /* ボトムナビ */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      background: white;
+      border-top: 1px solid #eee;
+      display: flex;
+      z-index: 100;
+    }
+    .nav-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 0 10px;
+      cursor: pointer;
+      color: #bbb;
+      font-size: 10px;
+      gap: 3px;
+      transition: color 0.15s;
+      border: none;
+      background: none;
+    }
+    .nav-item .nav-icon { width: 22px; height: 22px; }
+    .nav-item.active { color: #e85d3a; }
+
+    /* トースト */
+    .toast {
+      position: fixed;
+      bottom: 90px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(50,50,50,0.88);
+      color: white;
+      padding: 10px 20px;
+      border-radius: 20px;
+      font-size: 13px;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 300;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<!-- ヘッダー -->
+<div class="header">
+  <div>
+    <div class="header h1" style="font-size:17px;font-weight:700;">デカ盛り弁当 はるき</div>
+    <div class="store-name" id="headerStore">清田店</div>
+  </div>
+  <div style="font-size:12px;opacity:0.85;" id="headerName"></div>
+</div>
+
+<!-- デモ用スタッフ切り替えバー -->
+<div style="background:#fff8f0;border-bottom:2px solid #ffc47a;padding:8px 16px;display:flex;align-items:center;gap:8px;font-size:12px;">
+  <span style="font-weight:700;color:#b45309;white-space:nowrap;">📋 デモ</span>
+  <span style="color:#92400e;white-space:nowrap;">スタッフ：</span>
+  <select id="demoStaffSelect" onchange="switchDemoStaff(this.value)"
+    style="flex:1;border:1px solid #fcd34d;border-radius:6px;padding:4px 8px;font-family:'Sawarabi Mincho',serif;font-size:12px;background:white;">
+  </select>
+</div>
+
+<!-- ホーム -->
+<div class="page active" id="page-home">
+  <p class="greeting">こんにちは、<strong id="userName">花子</strong>さん！</p>
+
+  <div class="card">
+    <div class="card-title" id="todayCardTitle">今日のシフト</div>
+    <div class="today-shift" id="todayShift"></div>
+  </div>
+
+  <!-- 月ナビ＋切り替え -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <button onclick="changeHomeMonth(-1)" style="background:none;border:1px solid #ddd;border-radius:8px;padding:5px 10px;font-size:13px;cursor:pointer;color:#555;">◀</button>
+      <span style="font-size:15px;font-weight:700;" id="homeMonthLabel"></span>
+      <button onclick="changeHomeMonth(1)" style="background:none;border:1px solid #ddd;border-radius:8px;padding:5px 10px;font-size:13px;cursor:pointer;color:#555;">▶</button>
+    </div>
+    <div style="display:flex;background:#f0f0f0;border-radius:8px;padding:3px;">
+      <button id="btnListView" onclick="setHomeView('list')" style="border:none;padding:5px 12px;border-radius:6px;font-size:12px;cursor:pointer;background:#e85d3a;color:white;font-weight:600;">リスト</button>
+      <button id="btnCalView" onclick="setHomeView('cal')" style="border:none;padding:5px 12px;border-radius:6px;font-size:12px;cursor:pointer;background:transparent;color:#888;">カレンダー</button>
+    </div>
+  </div>
+
+  <!-- リスト表示 -->
+  <div id="homeListView">
+    <div class="shift-list" id="homeShiftList"></div>
+  </div>
+
+  <!-- カレンダー表示 -->
+  <div id="homeCalView" style="display:none;">
+    <div class="calendar">
+      <div class="cal-header">
+        <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
+      </div>
+      <div class="cal-body" id="homeCalBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- シフト希望 -->
+<div class="page" id="page-wish">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+    <button onclick="changeWishMonth(-1)" style="background:none;border:1px solid #ddd;border-radius:8px;padding:5px 12px;font-size:14px;cursor:pointer;color:#555;">◀</button>
+    <span style="font-size:16px;font-weight:700;" id="wishMonthLabel"></span>
+    <button onclick="changeWishMonth(1)" style="background:none;border:1px solid #ddd;border-radius:8px;padding:5px 12px;font-size:14px;cursor:pointer;color:#555;">▶</button>
+  </div>
+  <!-- 受付状況バナー -->
+  <div id="deadlineBanner" style="border-radius:10px;padding:8px 14px;margin-bottom:12px;font-size:13px;text-align:center;font-weight:600;"></div>
+
+  <!-- まとめて入力ボタン -->
+  <div style="margin-bottom:12px;">
+    <button id="bulkToggleBtn" onclick="toggleBulkMode()" style="width:100%;padding:10px;background:white;border:1.5px solid #3b6fd4;color:#3b6fd4;font-size:14px;font-weight:700;border-radius:999px;cursor:pointer;">まとめて入力する</button>
+  </div>
+
+  <!-- まとめて入力バー（選択中に表示） -->
+  <div id="bulkBar" style="display:none;background:#3b6fd4;border-radius:12px;padding:12px 16px;margin-bottom:12px;display:none;align-items:center;justify-content:space-between;">
+    <span id="bulkCount" style="color:white;font-size:14px;font-weight:700;"></span>
+    <button onclick="openBulkModal()" style="background:white;color:#3b6fd4;border:none;padding:8px 16px;border-radius:999px;font-size:13px;font-weight:700;cursor:pointer;">まとめて入力</button>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#3b6fd4;"></div>出勤可</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#d93025;"></div>出勤不可</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#2e7d32;"></div>時間指定</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#ddd;"></div>未入力</div>
+  </div>
+
+  <div class="calendar">
+    <div class="cal-header">
+      <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
+    </div>
+    <div class="cal-body" id="calBody"></div>
+  </div>
+
+  <div class="submit-area">
+    <button class="btn-submit" onclick="submitWish()">シフト希望を提出する</button>
+
+  </div>
+</div>
+
+<!-- シフト確認 -->
+<div class="page" id="page-shift">
+  <div class="confirmed-month">
+    <button onclick="changeShiftMonth(-1)">◀</button>
+    <span class="month-label" id="shiftMonthLabel"></span>
+    <button onclick="changeShiftMonth(1)">▶</button>
+  </div>
+
+  <div class="month-summary">
+    <div class="summary-item">
+      <div class="s-val" id="totalDays">8</div>
+      <div class="s-label">出勤日数</div>
+    </div>
+    <div class="summary-item">
+      <div class="s-val" id="totalHours">36</div>
+      <div class="s-label">合計時間</div>
+    </div>
+    <div class="summary-item">
+      <div class="s-val" id="estSalary">4.0万</div>
+      <div class="s-label">概算給与</div>
+    </div>
+  </div>
+
+  <div class="shift-list" id="shiftList"></div>
+</div>
+
+<!-- 勤怠 -->
+<div class="page" id="page-attend">
+  <div class="att-wrap">
+    <div class="att-date" id="attDate"></div>
+    <div id="attClock" style="font-size:42px;font-weight:700;color:#333;font-variant-numeric:tabular-nums;text-align:center;margin-bottom:4px;letter-spacing:2px;">00:00:00</div>
+    <div class="att-shift-info" id="attShiftInfo"></div>
+
+    <!-- メインボタン -->
+    <div style="text-align:center;">
+      <button class="att-main-btn state-off" id="attMainBtn" onclick="attMainTap()">
+        <span class="btn-icon"></span>
+        <span id="attMainLabel">出勤する</span>
+      </button>
+    </div>
+
+    <!-- 確認オーバーレイ（全画面） -->
+    <div class="att-confirm-overlay" id="attConfirmOverlay">
+      <div class="att-confirm-card" id="attConfirmCard"></div>
+    </div>
+
+    <!-- 勤怠ログ -->
+    <div class="att-log">
+      <div class="att-log-title">本日の勤怠</div>
+      <div class="att-log-item">
+        <span class="att-log-label">出勤時刻</span>
+        <span class="att-log-val" id="logIn">--:--</span>
+      </div>
+      <div class="att-log-item">
+        <span class="att-log-label">退勤時刻</span>
+        <span class="att-log-val" id="logOut">--:--</span>
+      </div>
+      <div class="att-log-item">
+        <span class="att-log-label">休憩時間</span>
+        <span class="att-log-val" id="logBreak">--:--</span>
+      </div>
+      <div class="att-log-item">
+        <span class="att-log-label">勤務時間</span>
+        <span class="att-log-val" id="logTotal">--:--</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ボトムナビ -->
+<nav class="bottom-nav">
+  <button class="nav-item active" onclick="showPage('home', this)">
+    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    ホーム
+  </button>
+  <button class="nav-item" onclick="showPage('wish', this)">
+    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    シフト希望
+  </button>
+  <button class="nav-item" onclick="showPage('shift', this)">
+    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+    シフト確認
+  </button>
+  <button class="nav-item" onclick="showPage('attend', this)">
+    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    勤怠
+  </button>
+</nav>
+
+<!-- シフト確認ポップアップ -->
+<div class="modal-overlay" id="shiftPopup">
+  <div class="modal" style="padding:24px 20px;">
+    <div style="text-align:center;margin-bottom:16px;">
+      <div style="font-size:13px;color:#999;" id="popupDate"></div>
+      <div style="font-size:24px;font-weight:700;color:#e85d3a;margin-top:4px;" id="popupTime"></div>
+      <div style="font-size:13px;color:#666;margin-top:6px;" id="popupStore"></div>
+      <div style="display:inline-block;background:#fff3f0;color:#e85d3a;font-size:12px;font-weight:600;padding:4px 12px;border-radius:20px;margin-top:8px;" id="popupHours"></div>
+    </div>
+    <button class="btn-save" style="width:100%;" onclick="document.getElementById('shiftPopup').classList.remove('open')">閉じる</button>
+  </div>
+</div>
+
+<!-- 時間指定プレビュー -->
+<div class="modal-overlay" id="wishPreviewModal">
+  <div class="modal" style="padding:24px 20px;">
+    <div style="text-align:center;margin-bottom:16px;">
+      <div style="font-size:13px;color:#999;" id="previewDate"></div>
+      <div style="font-size:13px;font-weight:700;color:#2e7d32;margin-top:4px;">時間指定あり</div>
+    </div>
+    <div id="previewSlots" style="margin-bottom:20px;"></div>
+    <div style="display:flex;gap:10px;">
+      <button class="btn-cancel" onclick="document.getElementById('wishPreviewModal').classList.remove('open')" style="flex:1;">閉じる</button>
+      <button class="btn-save" onclick="editFromPreview()" style="flex:1;">編集する</button>
+    </div>
+  </div>
+</div>
+
+<!-- 希望入力モーダル -->
+<div class="modal-overlay" id="wishModal">
+  <div class="modal">
+    <div class="modal-title">シフト希望を入力</div>
+    <div class="modal-date" id="modalDate"></div>
+    <div class="wish-options">
+      <button class="wish-btn ok" onclick="selectWish('ok')">○ 出勤可能</button>
+      <button class="wish-btn any" onclick="selectWish('partial')">△ 時間指定あり</button>
+      <button class="wish-btn ng" onclick="selectWish('ng')">× 出勤不可</button>
+    </div>
+    <div class="time-options" id="timeOptions">
+      <!-- プリセット -->
+      <div style="margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-size:12px;color:#999;font-weight:600;">よく使う時間</span>
+          <button onclick="savePreset()" style="background:none;border:1px dashed #2e7d32;color:#2e7d32;font-size:11px;padding:4px 10px;border-radius:999px;cursor:pointer;">今の時間を保存</button>
+        </div>
+        <div id="presetBtns" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+      </div>
+      <div class="time-label">希望時間帯 1枠目</div>
+      <div class="time-select">
+        <select id="timeFrom">
+          <option>07:00</option><option>08:00</option><option>09:00</option><option selected>10:00</option>
+          <option>11:00</option><option>12:00</option><option>13:00</option>
+          <option>14:00</option><option>15:00</option><option>16:00</option>
+          <option>17:00</option><option>18:00</option><option>19:00</option>
+        </select>
+        <span style="align-self:center;color:#999;">〜</span>
+        <select id="timeTo">
+          <option>08:00</option><option>09:00</option><option>10:00</option>
+          <option>11:00</option><option>12:00</option><option>13:00</option>
+          <option>14:00</option><option selected>15:00</option>
+          <option>16:00</option><option>17:00</option><option>18:00</option>
+          <option>19:00</option><option>20:00</option><option>21:00</option>
+        </select>
+      </div>
+
+      <!-- 2枠目 -->
+      <div id="slot2Wrap" style="display:none;">
+        <div class="time-label" style="margin-top:8px;">希望時間帯 2枠目</div>
+        <div class="time-select">
+          <select id="timeFrom2">
+            <option>07:00</option><option>08:00</option><option>09:00</option><option>10:00</option>
+            <option>11:00</option><option>12:00</option><option selected>13:00</option>
+            <option>14:00</option><option>15:00</option><option>16:00</option>
+            <option>17:00</option><option>18:00</option><option>19:00</option>
+          </select>
+          <span style="align-self:center;color:#999;">〜</span>
+          <select id="timeTo2">
+            <option>08:00</option><option>09:00</option><option>10:00</option>
+            <option>11:00</option><option>12:00</option><option>13:00</option>
+            <option>14:00</option><option>15:00</option><option selected>17:00</option>
+            <option>18:00</option><option>19:00</option><option>20:00</option><option>21:00</option>
+          </select>
+        </div>
+        <button onclick="removeSlot2()" style="margin-top:8px;background:none;border:1px solid #ddd;color:#999;font-size:12px;padding:6px 14px;border-radius:999px;cursor:pointer;width:100%;">2枠目を削除</button>
+      </div>
+
+      <button id="addSlot2Btn" onclick="addSlot2()" style="margin-top:4px;background:none;border:1px dashed #e85d3a;color:#e85d3a;font-size:13px;padding:8px;border-radius:999px;cursor:pointer;width:100%;">+ 2枠目を追加する</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">キャンセル</button>
+      <button class="btn-save" onclick="saveWish()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // === スタッフリスト（デモ用） ===
+  const STAFF_LIST = [
+    { id: 'u001', name: '橋本 優理' },
+    { id: 'u002', name: '佐藤 絵梨香' },
+    { id: 'u003', name: '長谷川 侑咲' },
+    { id: 'u004', name: '篠原 唯花' },
+    { id: 'u005', name: '佐藤 史歩' },
+    { id: 'u006', name: '三浦 真生子' },
+    { id: 'u007', name: '星山 継太朗' },
+    { id: 'u008', name: '相馬 由美子' },
+    { id: 'u009', name: '水戸部 広弥' },
+    { id: 'u010', name: '稲垣 心音' },
+    { id: 'u011', name: '単発バイト' },
+  ];
+
+  // === データ ===
+  const employee = { name: '橋本 優理', store: '清田店' };
+  let currentUserId = 'u001';
+  let wishData = {};
+  let wishMonth = new Date();
+
+  // 締め切り済み判定
+  function isDateLocked(dateStr) {
+    const date = new Date(dateStr + 'T00:00:00');
+    const today = new Date(); today.setHours(0,0,0,0);
+    if (date < today) return true; // 過去の日付
+    const d = date.getDate();
+    const m = date.getMonth();
+    const y = date.getFullYear();
+    if (d >= 1 && d <= 15) {
+      // 1〜15日: 〆切は前月末
+      const pm = m === 0 ? 11 : m - 1;
+      const py = m === 0 ? y - 1 : y;
+      const lastDayOfPrevMonth = new Date(py, pm + 1, 0).getDate();
+      return today > new Date(py, pm, lastDayOfPrevMonth);
+    } else {
+      // 16〜末日: 〆切は同月15日
+      return today > new Date(y, m, 15);
+    }
+  }
+
+  function getPeriodEndDate() {
+    const today = new Date();
+    const d = today.getDate();
+    const m = today.getMonth();
+    const y = today.getFullYear();
+    if (d <= 15) {
+      // 今は1〜15日期間
+      return `${y}-${String(m+1).padStart(2,'0')}-15`;
+    } else {
+      // 今は16〜末日期間
+      const lastDay = new Date(y, m + 1, 0).getDate();
+      return `${y}-${String(m+1).padStart(2,'0')}-${String(lastDay).padStart(2,'0')}`;
+    }
+  }
+
+  function updateDeadlineBanner() {
+    const today = new Date();
+    const d = today.getDate();
+    const m = today.getMonth() + 1;
+    const banner = document.getElementById('deadlineBanner');
+    banner.style.background = '#e8f5e9';
+    banner.style.border = '1px solid #2e7d32';
+    banner.style.color = '#2e7d32';
+    if (d <= 15) {
+      banner.textContent = `${m}/1〜${m}/15 シフト【※${m-1 === 0 ? 12 : m-1}/末 締切】`;
+    } else {
+      const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+      banner.textContent = `${m}/16〜${m}/${lastDay} シフト【※${m}/15 締切】`;
+    }
+  }
+  let shiftMonth = new Date();
+  let selectedDate = null;
+  let selectedWish = null;
+
+  // サンプル確定シフト
+  const confirmedShifts = [
+    { date: "2026-04-18", day: "土", from: "10:00", to: "15:00", hours: 5 },
+    { date: "2026-04-20", day: "月", from: "09:00", to: "14:00", hours: 5 },
+    { date: "2026-04-22", day: "水", from: "10:00", to: "17:00", hours: 7 },
+    { date: "2026-04-24", day: "金", from: "11:00", to: "16:00", hours: 5 },
+    { date: "2026-04-26", day: "日", from: "09:00", to: "13:00", hours: 4 },
+    { date: "2026-04-28", day: "火", from: "10:00", to: "15:00", hours: 5 },
+    { date: "2026-04-30", day: "水", from: "09:00", to: "14:00", hours: 5 },
+  ];
+
+  // === ページ切り替え ===
+  function showPage(name, btn) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('page-' + name).classList.add('active');
+    btn.classList.add('active');
+
+    if (name === 'wish') renderCalendar();
+    if (name === 'shift') renderShiftList();
+    if (name === 'attend') startClock();
+  }
+
+  // === ホーム：今週 ===
+  function renderWeek() {
+    const today = new Date();
+    const dayNames = ['日','月','火','水','木','金','土'];
+    const weekList = document.getElementById('weekList');
+    weekList.innerHTML = '';
+
+    const startOfWeek = new Date(today);
+    startOfWeek.setDate(today.getDate() - today.getDay());
+
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(startOfWeek);
+      d.setDate(startOfWeek.getDate() + i);
+      const isToday = d.toDateString() === today.toDateString();
+      const dayClass = i === 0 ? 'sun' : i === 6 ? 'sat' : '';
+
+      // サンプルシフト
+      const dateStr = d.toISOString().slice(0, 10);
+      const shift = confirmedShifts.find(s => s.date === dateStr);
+
+      const item = document.createElement('div');
+      item.className = 'week-item';
+      item.innerHTML = `
+        <div class="week-day ${isToday ? 'today' : ''} ${dayClass}">
+          <div class="day-name">${dayNames[i]}</div>
+          <div class="day-num">${d.getDate()}</div>
+        </div>
+        <div class="week-dot ${shift ? 'work' : ''}"></div>
+        <div class="week-shift ${shift ? 'work' : 'off'}">
+          ${shift ? `${shift.from}〜${shift.to}（${shift.hours}h）` : 'お休み'}
+        </div>
+      `;
+      weekList.appendChild(item);
+    }
+  }
+
+  // === シフト希望：カレンダー ===
+  function renderCalendar() {
+    const year = wishMonth.getFullYear();
+    const month = wishMonth.getMonth();
+    document.getElementById('wishMonthLabel').textContent = `${year}年${month + 1}月`;
+
+    const firstDay = new Date(year, month, 1).getDay();
+    const lastDate = new Date(year, month + 1, 0).getDate();
+    const today = new Date();
+
+    const body = document.getElementById('calBody');
+    body.innerHTML = '';
+
+    for (let i = 0; i < firstDay; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'cal-day empty';
+      body.appendChild(cell);
+    }
+
+    for (let d = 1; d <= lastDate; d++) {
+      const date = new Date(year, month, d);
+      const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const dow = date.getDay();
+      const isToday = date.toDateString() === today.toDateString();
+      const status = wishData[dateStr]?.type || '';
+      const locked = isDateLocked(dateStr);
+      const isLastDay = dateStr === getPeriodEndDate();
+
+      const cell = document.createElement('div');
+      cell.className = `cal-day ${isToday ? 'today' : ''} ${dow === 0 ? 'sun' : dow === 6 ? 'sat' : ''} ${status}`;
+      if (locked) {
+        cell.style.opacity = '0.3';
+        cell.style.cursor = 'default';
+        cell.style.background = '#f5f5f5';
+      }
+      if (isLastDay) {
+        cell.style.outline = '2px solid #e85d3a';
+        cell.style.outlineOffset = '-2px';
+      }
+      cell.innerHTML = `
+        <span class="day-num">${d}</span>
+        ${isLastDay ? `<span style="font-size:9px;color:#e85d3a;font-weight:700;line-height:1;">〆</span>` : `<span class="status-dot"></span>`}
+      `;
+      if (bulkMode) {
+        cell.classList.toggle('bulk-selected', bulkSelected.has(dateStr));
+      }
+      cell.onclick = () => {
+        if (locked) { showToast('この日は受付終了しています'); return; }
+        if (bulkMode) {
+          if (bulkSelected.has(dateStr)) {
+            bulkSelected.delete(dateStr);
+            cell.classList.remove('bulk-selected');
+          } else {
+            bulkSelected.add(dateStr);
+            cell.classList.add('bulk-selected');
+          }
+          updateBulkBar();
+          return;
+        }
+        const w = wishData[dateStr];
+        if (w?.type === 'partial') {
+          showWishPreview(dateStr, d, month + 1);
+        } else {
+          openModal(dateStr, d, month + 1);
+        }
+      };
+      body.appendChild(cell);
+    }
+  }
+
+  function changeWishMonth(dir) {
+    wishMonth.setMonth(wishMonth.getMonth() + dir);
+    renderCalendar();
+  }
+
+  // === モーダル ===
+  // === まとめて入力 ===
+  let bulkMode = false;
+  let bulkSelected = new Set();
+
+  function toggleBulkMode() {
+    bulkMode = !bulkMode;
+    bulkSelected.clear();
+    const btn = document.getElementById('bulkToggleBtn');
+    btn.style.background = bulkMode ? '#3b6fd4' : 'white';
+    btn.style.color = bulkMode ? 'white' : '#3b6fd4';
+    btn.textContent = bulkMode ? 'キャンセル' : 'まとめて入力する';
+    document.getElementById('bulkBar').style.display = 'none';
+    renderCalendar();
+  }
+
+  function updateBulkBar() {
+    const bar = document.getElementById('bulkBar');
+    if (bulkSelected.size > 0) {
+      bar.style.display = 'flex';
+      document.getElementById('bulkCount').textContent = `${bulkSelected.size}日 選択中`;
+    } else {
+      bar.style.display = 'none';
+    }
+  }
+
+  function openBulkModal() {
+    selectedDate = null;
+    selectedWish = null;
+    document.querySelectorAll('.wish-btn').forEach(b => b.classList.remove('selected'));
+    document.getElementById('timeOptions').classList.remove('show');
+    removeSlot2();
+    document.getElementById('modalDate').textContent = `${bulkSelected.size}日分まとめて入力`;
+    renderPresets();
+    document.getElementById('wishModal').classList.add('open');
+  }
+
+  // === プリセット ===
+  const DEFAULT_PRESETS = [
+    { slot1: { from: '08:00', to: '13:00' } },
+    { slot1: { from: '10:00', to: '15:00' } },
+    { slot1: { from: '13:00', to: '18:00' } },
+    { slot1: { from: '17:00', to: '21:00' } },
+  ];
+
+  function loadPresets() {
+    const saved = localStorage.getItem('shiftPresets');
+    return saved ? JSON.parse(saved) : DEFAULT_PRESETS;
+  }
+
+  function savePreset() {
+    const from1 = document.getElementById('timeFrom').value;
+    const to1 = document.getElementById('timeTo').value;
+    const slot2Visible = document.getElementById('slot2Wrap').style.display !== 'none';
+    const preset = { slot1: { from: from1, to: to1 } };
+    if (slot2Visible) {
+      preset.slot2 = {
+        from: document.getElementById('timeFrom2').value,
+        to: document.getElementById('timeTo2').value,
+      };
+    }
+    const presets = loadPresets();
+    const label = slot2Visible
+      ? `${from1}〜${to1} / ${preset.slot2.from}〜${preset.slot2.to}`
+      : `${from1}〜${to1}`;
+    const exists = presets.some(p =>
+      p.slot1.from === preset.slot1.from && p.slot1.to === preset.slot1.to &&
+      JSON.stringify(p.slot2) === JSON.stringify(preset.slot2)
+    );
+    if (exists) { showToast('すでに保存されています'); return; }
+    presets.push(preset);
+    localStorage.setItem('shiftPresets', JSON.stringify(presets));
+    renderPresets();
+    showToast('プリセットを保存しました');
+  }
+
+  function applyPreset(preset) {
+    document.getElementById('timeFrom').value = preset.slot1.from;
+    document.getElementById('timeTo').value = preset.slot1.to;
+    if (preset.slot2) {
+      addSlot2();
+      document.getElementById('timeFrom2').value = preset.slot2.from;
+      document.getElementById('timeTo2').value = preset.slot2.to;
+    } else {
+      removeSlot2();
+    }
+  }
+
+  function deletePreset(index) {
+    const presets = loadPresets();
+    presets.splice(index, 1);
+    localStorage.setItem('shiftPresets', JSON.stringify(presets));
+    renderPresets();
+  }
+
+  function renderPresets() {
+    const presets = loadPresets();
+    const container = document.getElementById('presetBtns');
+    if (!container) return;
+    container.innerHTML = '';
+    presets.forEach((p, i) => {
+      const label = p.slot2
+        ? `${p.slot1.from}〜${p.slot1.to}\n${p.slot2.from}〜${p.slot2.to}`
+        : `${p.slot1.from}〜${p.slot1.to}`;
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:relative;display:inline-flex;';
+      const btn = document.createElement('button');
+      btn.textContent = label.replace('\n', ' / ');
+      btn.style.cssText = `
+        background:#e6f4ea;color:#2e7d32;border:1px solid #2e7d32;
+        font-size:12px;padding:6px 28px 6px 12px;border-radius:999px;
+        cursor:pointer;white-space:nowrap;font-family:'Sawarabi Mincho',serif;
+      `;
+      btn.onclick = () => applyPreset(p);
+      const del = document.createElement('button');
+      del.textContent = '×';
+      del.style.cssText = `
+        position:absolute;right:4px;top:50%;transform:translateY(-50%);
+        background:none;border:none;color:#999;font-size:13px;cursor:pointer;
+        padding:0;line-height:1;font-family:'Sawarabi Mincho',serif;
+      `;
+      del.onclick = (e) => { e.stopPropagation(); deletePreset(i); };
+      wrap.appendChild(btn);
+      wrap.appendChild(del);
+      container.appendChild(wrap);
+    });
+  }
+
+  let previewDate = null;
+  let previewDay = null;
+  let previewMonth = null;
+
+  function showWishPreview(dateStr, day, month) {
+    previewDate = dateStr;
+    previewDay = day;
+    previewMonth = month;
+    const w = wishData[dateStr];
+    document.getElementById('previewDate').textContent = `${month}月${day}日`;
+    let html = '';
+    if (w.slot1) {
+      html += `<div style="background:#e6f4ea;border-radius:12px;padding:12px 16px;margin-bottom:8px;">
+        <div style="font-size:11px;color:#2e7d32;font-weight:600;margin-bottom:4px;">1枠目</div>
+        <div style="font-size:22px;font-weight:700;color:#2e7d32;">${w.slot1.from} 〜 ${w.slot1.to}</div>
+      </div>`;
+    }
+    if (w.slot2) {
+      html += `<div style="background:#e6f4ea;border-radius:12px;padding:12px 16px;">
+        <div style="font-size:11px;color:#2e7d32;font-weight:600;margin-bottom:4px;">2枠目</div>
+        <div style="font-size:22px;font-weight:700;color:#2e7d32;">${w.slot2.from} 〜 ${w.slot2.to}</div>
+      </div>`;
+    }
+    document.getElementById('previewSlots').innerHTML = html;
+    document.getElementById('wishPreviewModal').classList.add('open');
+  }
+
+  function editFromPreview() {
+    document.getElementById('wishPreviewModal').classList.remove('open');
+    openModal(previewDate, previewDay, previewMonth);
+  }
+
+  function openModal(dateStr, day, month) {
+    selectedDate = dateStr;
+    selectedWish = wishData[dateStr]?.type || null;
+    document.getElementById('modalDate').textContent = `${month}月${day}日`;
+    document.querySelectorAll('.wish-btn').forEach(b => b.classList.remove('selected'));
+    document.getElementById('timeOptions').classList.remove('show');
+    removeSlot2();
+
+    if (selectedWish === 'ok') document.querySelector('.wish-btn.ok').classList.add('selected');
+    if (selectedWish === 'ng') document.querySelector('.wish-btn.ng').classList.add('selected');
+    if (selectedWish === 'partial') {
+      document.querySelector('.wish-btn.any').classList.add('selected');
+      document.getElementById('timeOptions').classList.add('show');
+      const saved = wishData[dateStr];
+      if (saved?.slot1) {
+        document.getElementById('timeFrom').value = saved.slot1.from;
+        document.getElementById('timeTo').value = saved.slot1.to;
+      }
+      if (saved?.slot2) {
+        addSlot2();
+        document.getElementById('timeFrom2').value = saved.slot2.from;
+        document.getElementById('timeTo2').value = saved.slot2.to;
+      }
+    }
+    renderPresets();
+    document.getElementById('wishModal').classList.add('open');
+  }
+
+  function closeModal() {
+    document.getElementById('wishModal').classList.remove('open');
+  }
+
+  function addSlot2() {
+    document.getElementById('slot2Wrap').style.display = 'block';
+    document.getElementById('addSlot2Btn').style.display = 'none';
+  }
+
+  function removeSlot2() {
+    document.getElementById('slot2Wrap').style.display = 'none';
+    document.getElementById('addSlot2Btn').style.display = 'block';
+  }
+
+  function selectWish(type) {
+    selectedWish = type;
+    document.querySelectorAll('.wish-btn').forEach(b => b.classList.remove('selected'));
+    if (type === 'ok') document.querySelector('.wish-btn.ok').classList.add('selected');
+    if (type === 'ng') document.querySelector('.wish-btn.ng').classList.add('selected');
+    if (type === 'partial') document.querySelector('.wish-btn.any').classList.add('selected');
+    document.getElementById('timeOptions').classList.toggle('show', type === 'partial');
+    if (type !== 'partial') removeSlot2();
+  }
+
+  function saveWish() {
+    if (!selectedWish) { showToast('希望を選んでください'); return; }
+    const entry = { type: selectedWish };
+    if (selectedWish === 'partial') {
+      entry.slot1 = {
+        from: document.getElementById('timeFrom').value,
+        to: document.getElementById('timeTo').value,
+      };
+      const slot2Visible = document.getElementById('slot2Wrap').style.display !== 'none';
+      if (slot2Visible) {
+        entry.slot2 = {
+          from: document.getElementById('timeFrom2').value,
+          to: document.getElementById('timeTo2').value,
+        };
+      }
+    }
+    if (bulkMode && bulkSelected.size > 0) {
+      bulkSelected.forEach(d => { wishData[d] = { ...entry }; });
+      const count = bulkSelected.size;
+      bulkSelected.clear();
+      toggleBulkMode();
+      closeModal();
+      renderCalendar();
+      showToast(`${count}日分を一括保存しました`);
+    } else {
+      wishData[selectedDate] = entry;
+      closeModal();
+      renderCalendar();
+      showToast('保存しました');
+    }
+  }
+
+  // === デモ：スタッフ切り替え ===
+  function initDemoSelect() {
+    const sel = document.getElementById('demoStaffSelect');
+    STAFF_LIST.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      opt.textContent = s.name;
+      sel.appendChild(opt);
+    });
+  }
+
+  function switchDemoStaff(uid) {
+    currentUserId = uid;
+    const staff = STAFF_LIST.find(s => s.id === uid);
+    if (!staff) return;
+    employee.name = staff.name;
+    document.getElementById('headerName').textContent = staff.name;
+    document.getElementById('userName').textContent = staff.name.split(' ')[1] || staff.name;
+
+    // このスタッフのwishDataをlocalStorageから読み込む
+    wishData = {};
+    const saved = localStorage.getItem('haruki_wishes');
+    if (saved) {
+      const all = JSON.parse(saved);
+      if (all[uid]) wishData = all[uid];
+    }
+    renderCalendar();
+    renderTodayShift();
+  }
+
+  // === シフト希望提出 → localStorageへ保存 ===
+  function submitWish() {
+    const count = Object.keys(wishData).length;
+    if (count === 0) { showToast('希望を入力してください'); return; }
+
+    // localStorageに保存（全スタッフ分をマージ）
+    const saved = localStorage.getItem('haruki_wishes');
+    const all = saved ? JSON.parse(saved) : {};
+    all[currentUserId] = wishData;
+    localStorage.setItem('haruki_wishes', JSON.stringify(all));
+
+    showToast(`✅ ${count}日分のシフト希望を提出しました！`);
+  }
+
+  // === シフト確認 ===
+  function renderShiftList() {
+    const year = shiftMonth.getFullYear();
+    const month = shiftMonth.getMonth() + 1;
+    const lastDate = new Date(year, month, 0).getDate();
+    const today = new Date();
+    const todayStr = today.toISOString().slice(0, 10);
+    document.getElementById('shiftMonthLabel').textContent = `${year}年${month}月`;
+
+    const list = document.getElementById('shiftList');
+    list.innerHTML = '';
+
+    const dayNames = ['日','月','火','水','木','金','土'];
+    let totalHours = 0;
+    let totalDays = 0;
+
+    for (let d = 1; d <= lastDate; d++) {
+      const dateStr = `${year}-${String(month).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const date = new Date(dateStr);
+      const dow = date.getDay();
+      const dayClass = dow === 0 ? 'sun' : dow === 6 ? 'sat' : '';
+      const isToday = dateStr === todayStr;
+      const shift = confirmedShifts.find(s => s.date === dateStr);
+
+      if (shift) {
+        totalHours += shift.hours;
+        totalDays++;
+      }
+
+      const item = document.createElement('div');
+      item.className = `shift-item ${shift ? '' : 'off-day'}`;
+      item.style.cssText = shift ? '' : 'opacity:0.45;';
+      item.innerHTML = `
+        <div class="s-date ${dayClass}" style="${isToday ? 'position:relative;' : ''}">
+          ${isToday ? '<div style="position:absolute;top:-4px;right:-4px;width:8px;height:8px;border-radius:50%;background:#e85d3a;"></div>' : ''}
+          <div class="s-day">${dayNames[dow]}</div>
+          <div class="s-num" style="${isToday ? 'color:#e85d3a;font-weight:800;' : ''}">${d}</div>
+        </div>
+        <div class="s-divider"></div>
+        <div class="s-detail">
+          ${shift
+            ? `<div class="s-time">${shift.from} 〜 ${shift.to}</div>
+               <div class="s-store">${employee.store}</div>`
+            : `<div class="s-time" style="color:#bbb;font-weight:400;">休み</div>`
+          }
+        </div>
+        ${shift ? `<div class="s-hours">${shift.hours}h</div>` : ''}
+      `;
+      list.appendChild(item);
+    }
+
+    document.getElementById('totalDays').textContent = totalDays;
+    document.getElementById('totalHours').textContent = totalHours;
+    document.getElementById('estSalary').textContent = Math.round(totalHours * 1100 / 10000 * 10) / 10 + '万';
+  }
+
+  function changeShiftMonth(dir) {
+    shiftMonth.setMonth(shiftMonth.getMonth() + dir);
+    renderShiftList();
+  }
+
+  // === 勤怠 ===
+  // state: 'off' | 'working' | 'break'
+  let attState = 'off';
+  let attInTime = null;
+  let attBreakStart = null;
+  let attTotalBreak = 0; // 分
+
+  function fmt(date) {
+    return `${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`;
+  }
+
+  function startClock() {
+    if (window._clockTimer) clearInterval(window._clockTimer);
+    function tick() {
+      const now = new Date();
+      const h = String(now.getHours()).padStart(2,'0');
+      const m = String(now.getMinutes()).padStart(2,'0');
+      const s = String(now.getSeconds()).padStart(2,'0');
+      document.getElementById('attClock').textContent = `${h}:${m}:${s}`;
+    }
+    tick();
+    window._clockTimer = setInterval(tick, 1000);
+
+    const today = new Date();
+    const dayNames = ['日','月','火','水','木','金','土'];
+    document.getElementById('attDate').textContent =
+      `${today.getFullYear()}年${today.getMonth()+1}月${today.getDate()}日（${dayNames[today.getDay()]}）`;
+    const dateStr = today.toISOString().slice(0, 10);
+    const shift = confirmedShifts.find(s => s.date === dateStr);
+    document.getElementById('attShiftInfo').textContent = shift
+      ? `シフト: ${shift.from} 〜 ${shift.to}`
+      : '本日シフトなし';
+    renderAttState();
+  }
+
+  function renderAttState() {
+    const btn = document.getElementById('attMainBtn');
+    const label = document.getElementById('attMainLabel');
+    hideConfirm();
+    if (attState === 'off') {
+      btn.className = 'att-main-btn state-off';
+      btn.querySelector('.btn-icon').textContent = '';
+      label.textContent = '出勤する';
+    } else if (attState === 'working') {
+      btn.className = 'att-main-btn state-working';
+      btn.querySelector('.btn-icon').textContent = '';
+      label.textContent = '出勤中';
+    } else if (attState === 'break') {
+      btn.className = 'att-main-btn state-break';
+      btn.querySelector('.btn-icon').textContent = '';
+      label.textContent = '休憩中';
+    }
+  }
+
+  function attMainTap() {
+    hideConfirm();
+    if (attState === 'off') {
+      showConfirm({
+        title: '本当に出勤しますか？',
+        yes: { label: '出勤する', cls: 'btn-yes-in', action: doCheckIn }
+      });
+    } else if (attState === 'working') {
+      showConfirm({
+        title: '休憩 / 退勤',
+        actions: [
+          { label: '休憩する', cls: 'btn-yes-break', action: confirmBreak },
+          { label: '退勤する', cls: 'btn-yes-out', action: confirmCheckOut },
+        ]
+      });
+    } else if (attState === 'break') {
+      showConfirm({
+        title: '休憩を終了しますか？',
+        yes: { label: 'はい', cls: 'btn-yes-break-end', action: doBreakEnd }
+      });
+    }
+  }
+
+  function confirmBreak() {
+    showConfirm({
+      title: '本当に休憩しますか？',
+      yes: { label: 'はい', cls: 'btn-yes-break', action: doBreakStart }
+    });
+  }
+
+  function confirmCheckOut() {
+    showConfirm({
+      title: '本当に退勤しますか？',
+      yes: { label: '退勤する', cls: 'btn-yes-out', action: doCheckOut }
+    });
+  }
+
+  function doCheckIn() {
+    attInTime = new Date();
+    attState = 'working';
+    document.getElementById('logIn').textContent = fmt(attInTime);
+    showToast(`出勤打刻しました（${fmt(attInTime)}）`);
+    renderAttState();
+  }
+
+  function doBreakStart() {
+    attBreakStart = new Date();
+    attState = 'break';
+    showToast(`休憩開始（${fmt(attBreakStart)}）`);
+    renderAttState();
+  }
+
+  function doBreakEnd() {
+    const now = new Date();
+    const mins = Math.round((now - attBreakStart) / 60000);
+    attTotalBreak += mins;
+    attBreakStart = null;
+    attState = 'working';
+    document.getElementById('logBreak').textContent = `${attTotalBreak}分`;
+    showToast(`休憩終了（${fmt(now)}）`);
+    renderAttState();
+  }
+
+  function doCheckOut() {
+    const now = new Date();
+    document.getElementById('logOut').textContent = fmt(now);
+    if (attInTime) {
+      const totalMins = Math.round((now - attInTime) / 60000) - attTotalBreak;
+      const h = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      document.getElementById('logTotal').textContent = `${h}時間${m}分`;
+    }
+    attState = 'off';
+    attInTime = null;
+    attBreakStart = null;
+    attTotalBreak = 0;
+    showToast(`退勤打刻しました（${fmt(now)}）`);
+    renderAttState();
+  }
+
+  function showConfirm({ title, yes, actions }) {
+    const card = document.getElementById('attConfirmCard');
+    let btnsHtml = '';
+    let rowClass = '';
+    if (actions) {
+      rowClass = 'row';
+      btnsHtml = actions.map(a =>
+        `<button class="${a.cls}" onclick="(${a.action.toString()})()">${a.label}</button>`
+      ).join('');
+      btnsHtml += `<button class="btn-no" onclick="hideConfirm()">キャンセル</button>`;
+    } else if (yes) {
+      btnsHtml = `
+        <button class="${yes.cls}" onclick="(${yes.action.toString()})()">${yes.label}</button>
+        <button class="btn-no" onclick="hideConfirm()">キャンセル</button>
+      `;
+    }
+    card.innerHTML = `
+      <div class="att-confirm-title">${title}</div>
+      <div class="att-confirm-btns ${rowClass}">${btnsHtml}</div>
+    `;
+    document.getElementById('attConfirmOverlay').classList.add('open');
+  }
+
+  function hideConfirm() {
+    document.getElementById('attConfirmOverlay').classList.remove('open');
+  }
+
+  // === トースト ===
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  // === 今日・次回シフト表示 ===
+  function renderTodayShift() {
+    const today = new Date();
+    const todayStr = today.toISOString().slice(0, 10);
+    const dayNames = ['日','月','火','水','木','金','土'];
+
+    const todayShift = confirmedShifts.find(s => s.date === todayStr);
+
+    const container = document.getElementById('todayShift');
+    const title = document.getElementById('todayCardTitle');
+
+    if (todayShift) {
+      title.textContent = '今日のシフト';
+      container.innerHTML = `
+        <div>
+          <div class="shift-time">${todayShift.from}〜${todayShift.to}</div>
+          <div class="shift-info">${employee.store}</div>
+          <div><span class="shift-badge">${todayShift.hours}時間</span></div>
+        </div>
+      `;
+    } else {
+      // 今日以降の直近シフトを探す
+      const next = confirmedShifts
+        .filter(s => s.date > todayStr)
+        .sort((a, b) => a.date.localeCompare(b.date))[0];
+
+      if (next) {
+        const d = new Date(next.date);
+        const dow = dayNames[d.getDay()];
+        const m = d.getMonth() + 1;
+        const day = d.getDate();
+        title.textContent = '次回のシフト';
+        container.innerHTML = `
+          <div>
+            <div class="shift-time">${next.from}〜${next.to}</div>
+            <div class="shift-info">${m}月${day}日（${dow}）・${employee.store}</div>
+            <div><span class="shift-badge">${next.hours}時間</span></div>
+          </div>
+        `;
+      } else {
+        title.textContent = '今日のシフト';
+        container.innerHTML = `<div class="no-shift">本日のシフトはありません</div>`;
+      }
+    }
+  }
+
+  // === シフトポップアップ ===
+  function showShiftPopup(shift, month, day, dayName) {
+    document.getElementById('popupDate').textContent = `${month}月${day}日（${dayName}）`;
+    document.getElementById('popupTime').textContent = `${shift.from} 〜 ${shift.to}`;
+    document.getElementById('popupStore').textContent = employee.store;
+    document.getElementById('popupHours').textContent = `${shift.hours}時間`;
+    document.getElementById('shiftPopup').classList.add('open');
+  }
+
+  // === ホーム月表示 ===
+  let homeMonth = new Date();
+  let homeView = 'list';
+
+  function setHomeView(view) {
+    homeView = view;
+    document.getElementById('homeListView').style.display = view === 'list' ? 'block' : 'none';
+    document.getElementById('homeCalView').style.display = view === 'cal' ? 'block' : 'none';
+    document.getElementById('btnListView').style.background = view === 'list' ? '#e85d3a' : 'transparent';
+    document.getElementById('btnListView').style.color = view === 'list' ? 'white' : '#888';
+    document.getElementById('btnCalView').style.background = view === 'cal' ? '#e85d3a' : 'transparent';
+    document.getElementById('btnCalView').style.color = view === 'cal' ? 'white' : '#888';
+    renderHomeMonth();
+  }
+
+  function changeHomeMonth(dir) {
+    homeMonth.setMonth(homeMonth.getMonth() + dir);
+    renderHomeMonth();
+  }
+
+  function renderHomeMonth() {
+    const year = homeMonth.getFullYear();
+    const month = homeMonth.getMonth() + 1;
+    const lastDate = new Date(year, month, 0).getDate();
+    const today = new Date();
+    const todayStr = today.toISOString().slice(0, 10);
+    const dayNames = ['日','月','火','水','木','金','土'];
+    document.getElementById('homeMonthLabel').textContent = `${year}年${month}月`;
+
+    if (homeView === 'list') {
+      const list = document.getElementById('homeShiftList');
+      list.innerHTML = '';
+      for (let d = 1; d <= lastDate; d++) {
+        const dateStr = `${year}-${String(month).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const date = new Date(dateStr);
+        const dow = date.getDay();
+        const dayClass = dow === 0 ? 'sun' : dow === 6 ? 'sat' : '';
+        const isToday = dateStr === todayStr;
+        const shift = confirmedShifts.find(s => s.date === dateStr);
+
+        const item = document.createElement('div');
+        item.className = 'shift-item';
+        item.style.cssText = shift ? '' : 'opacity:0.4;';
+        item.innerHTML = `
+          <div class="s-date ${dayClass}">
+            <div class="s-day">${dayNames[dow]}</div>
+            <div class="s-num" style="${isToday ? 'color:#e85d3a;font-weight:800;' : ''}">${d}</div>
+          </div>
+          <div class="s-divider"></div>
+          <div class="s-detail">
+            ${shift
+              ? `<div class="s-time">${shift.from} 〜 ${shift.to}</div>
+                 <div class="s-store">${employee.store}</div>`
+              : `<div class="s-time" style="color:#bbb;font-weight:400;">休み</div>`
+            }
+          </div>
+          ${shift ? `<div class="s-hours">${shift.hours}h</div>` : ''}
+        `;
+        list.appendChild(item);
+      }
+    } else {
+      const body = document.getElementById('homeCalBody');
+      body.innerHTML = '';
+      const firstDay = new Date(year, month - 1, 1).getDay();
+      for (let i = 0; i < firstDay; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cal-day empty';
+        body.appendChild(cell);
+      }
+      for (let d = 1; d <= lastDate; d++) {
+        const dateStr = `${year}-${String(month).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const date = new Date(year, month - 1, d);
+        const dow = date.getDay();
+        const isToday = dateStr === todayStr;
+        const shift = confirmedShifts.find(s => s.date === dateStr);
+
+        const cell = document.createElement('div');
+        cell.className = `cal-day ${isToday ? 'today' : ''} ${dow === 0 ? 'sun' : dow === 6 ? 'sat' : ''}`;
+        cell.style.cssText = `background:${shift ? '#fff3f0' : ''};`;
+        cell.innerHTML = `
+          <span class="day-num">${d}</span>
+          <span class="status-dot" style="background:${shift ? '#e85d3a' : 'transparent'};"></span>
+        `;
+        if (shift) {
+          cell.onclick = () => showShiftPopup(shift, month, d, dayNames[dow]);
+        }
+        body.appendChild(cell);
+      }
+    }
+  }
+
+  // === 初期化 ===
+  initDemoSelect();
+  // localStorageから最初のスタッフ(u001)のデータを読み込む
+  (function() {
+    const saved = localStorage.getItem('haruki_wishes');
+    if (saved) {
+      const all = JSON.parse(saved);
+      if (all[currentUserId]) wishData = all[currentUserId];
+    }
+  })();
+  document.getElementById('userName').textContent = employee.name.split(' ')[1] || employee.name;
+  document.getElementById('headerName').textContent = employee.name;
+  document.getElementById('headerStore').textContent = employee.store;
+  renderTodayShift();
+  updateDeadlineBanner();
+  renderHomeMonth();
+  renderCalendar();
+  renderShiftList();
+</script>
+</body>
+</html>
