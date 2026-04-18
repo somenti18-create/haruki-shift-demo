@@ -867,7 +867,7 @@
 <div class="header">
   <h1 id="pageTitle">シフト管理</h1>
   <div class="header-right">
-    <button class="confirmed-view-btn" id="syncBtn" onclick="loadWishesFromStorage()" style="margin-right:6px;">🔄 希望を読み込む</button>
+    <button class="confirmed-view-btn" id="syncBtn" onclick="loadWishesFromAPI()" style="margin-right:6px;">🔄 希望を読み込む</button>
     <button class="confirmed-view-btn" id="confirmedViewBtn" onclick="toggleConfirmedView()">確定版を見る</button>
     <span class="badge">デカ盛り弁当 はるき</span>
   </div>
@@ -1288,12 +1288,14 @@
     CONFIRMED[uid][dateStr] = { from, to };
     closeEditModal();
     render();
+    saveConfirmedToAPI();
   }
 
   function cancelShift(uid, dateStr) {
     if (CONFIRMED[uid]) delete CONFIRMED[uid][dateStr];
     closeEditModal();
     render();
+    saveConfirmedToAPI();
   }
 
   function closeEditModal() {
@@ -2209,28 +2211,39 @@
     }
   }
 
-  // ========== localStorage連携 ==========
-  function loadWishesFromStorage() {
-    const saved = localStorage.getItem('haruki_wishes');
-    if (!saved) {
-      showSyncToast('まだ提出されたシフト希望がありません');
-      return;
-    }
-    const stored = JSON.parse(saved);
-    let updated = [];
-    STAFF.forEach(s => {
-      if (stored[s.id] !== undefined) {
-        WISHES[s.id] = stored[s.id];
-        updated.push(s.name);
-      }
-    });
-    if (updated.length === 0) {
-      showSyncToast('新しい希望データはありません');
-      return;
-    }
-    render();
-    if (confirmedViewMode) renderConfirmed();
-    showSyncToast(`✅ ${updated.length}人分の希望を読み込みました`);
+  const API_BASE = 'http://133.167.85.113/api';
+
+  // ========== API連携 ==========
+  function loadWishesFromAPI() {
+    const btn = document.getElementById('syncBtn');
+    btn.textContent = '読み込み中...';
+    fetch(`${API_BASE}/wishes`)
+      .then(r => r.json())
+      .then(stored => {
+        let updated = [];
+        STAFF.forEach(s => {
+          if (stored[s.id] !== undefined) {
+            WISHES[s.id] = stored[s.id];
+            updated.push(s.name);
+          }
+        });
+        render();
+        if (confirmedViewMode) renderConfirmed();
+        btn.textContent = '🔄 希望を読み込む';
+        showSyncToast(updated.length > 0 ? `✅ ${updated.length}人分の希望を読み込みました` : '新しい希望データはありません');
+      })
+      .catch(() => {
+        btn.textContent = '🔄 希望を読み込む';
+        showSyncToast('❌ 読み込みに失敗しました');
+      });
+  }
+
+  function saveConfirmedToAPI() {
+    fetch(`${API_BASE}/confirmed`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(CONFIRMED)
+    }).catch(() => console.log('confirmed save failed'));
   }
 
   function showSyncToast(msg) {
@@ -2249,11 +2262,21 @@
     setTimeout(() => { t.style.opacity = '0'; }, 2500);
   }
 
-  // 起動時にlocalStorageがあれば自動読み込み
-  loadWishesFromStorage();
-
+  // 起動時にAPIからデータ読み込み
   rangeStart = getShiftPeriodStart(new Date());
-  render();
+
+  Promise.all([
+    fetch(`${API_BASE}/wishes`).then(r => r.json()).catch(() => ({})),
+    fetch(`${API_BASE}/confirmed`).then(r => r.json()).catch(() => ({})),
+  ]).then(([wishes, confirmed]) => {
+    STAFF.forEach(s => {
+      if (wishes[s.id] !== undefined) WISHES[s.id] = wishes[s.id];
+    });
+    if (Object.keys(confirmed).length > 0) {
+      Object.keys(confirmed).forEach(uid => { CONFIRMED[uid] = confirmed[uid]; });
+    }
+    render();
+  });
 </script>
 </body>
 </html>

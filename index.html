@@ -846,6 +846,8 @@
 <div class="toast" id="toast"></div>
 
 <script>
+  const API_BASE = 'http://133.167.85.113/api';
+
   // === スタッフリスト（デモ用） ===
   const STAFF_LIST = [
     { id: 'u001', name: '橋本 優理' },
@@ -1318,29 +1320,31 @@
     document.getElementById('headerName').textContent = staff.name;
     document.getElementById('userName').textContent = staff.name.split(' ')[1] || staff.name;
 
-    // このスタッフのwishDataをlocalStorageから読み込む
+    // APIからこのスタッフの希望を読み込む
     wishData = {};
-    const saved = localStorage.getItem('haruki_wishes');
-    if (saved) {
-      const all = JSON.parse(saved);
-      if (all[uid]) wishData = all[uid];
-    }
-    renderCalendar();
+    fetch(`${API_BASE}/wishes`)
+      .then(r => r.json())
+      .then(all => {
+        if (all[uid]) wishData = all[uid];
+        renderCalendar();
+      })
+      .catch(() => renderCalendar());
     renderTodayShift();
   }
 
-  // === シフト希望提出 → localStorageへ保存 ===
+  // === シフト希望提出 → APIへ送信 ===
   function submitWish() {
     const count = Object.keys(wishData).length;
     if (count === 0) { showToast('希望を入力してください'); return; }
 
-    // localStorageに保存（全スタッフ分をマージ）
-    const saved = localStorage.getItem('haruki_wishes');
-    const all = saved ? JSON.parse(saved) : {};
-    all[currentUserId] = wishData;
-    localStorage.setItem('haruki_wishes', JSON.stringify(all));
-
-    showToast(`✅ ${count}日分のシフト希望を提出しました！`);
+    fetch(`${API_BASE}/wishes/${currentUserId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ wishes: wishData })
+    })
+    .then(r => r.json())
+    .then(() => showToast(`✅ ${count}日分のシフト希望を提出しました！`))
+    .catch(() => showToast('❌ 送信に失敗しました。通信を確認してください'));
   }
 
   // === シフト確認 ===
@@ -1721,14 +1725,14 @@
 
   // === 初期化 ===
   initDemoSelect();
-  // localStorageから最初のスタッフ(u001)のデータを読み込む
-  (function() {
-    const saved = localStorage.getItem('haruki_wishes');
-    if (saved) {
-      const all = JSON.parse(saved);
+  // APIからu001の希望データを読み込む
+  fetch(`${API_BASE}/wishes`)
+    .then(r => r.json())
+    .then(all => {
       if (all[currentUserId]) wishData = all[currentUserId];
-    }
-  })();
+      renderCalendar();
+    })
+    .catch(() => renderCalendar());
   document.getElementById('userName').textContent = employee.name.split(' ')[1] || employee.name;
   document.getElementById('headerName').textContent = employee.name;
   document.getElementById('headerStore').textContent = employee.store;
